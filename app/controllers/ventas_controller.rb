@@ -421,7 +421,7 @@ class VentasController < ApplicationController
 
     @drafts = draft_scope_for_current_user
       .includes(:cliente, :user, :venta_items)
-      .order(updated_at: :desc)
+      .order(created_at: :desc, id: :desc)
   end
 
   def borrador
@@ -3306,7 +3306,7 @@ class VentasController < ApplicationController
 
     draft_scope_for_current_user
       .includes(:cliente, :venta_items)
-      .order(updated_at: :desc)
+      .order(created_at: :desc, id: :desc)
       .limit(120)
       .first(40)
       .map { |draft| draft_summary_payload(draft) }
