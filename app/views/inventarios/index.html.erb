@@ -73,8 +73,8 @@
       </div>
       <div id="inventario-product-grid" class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5"></div>
       <div id="inventario-products-no-results" class="hidden rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 p-5 text-center">
-        <p class="text-sm font-semibold text-slate-700">No hay productos para este filtro.</p>
-        <p class="mt-1 text-xs text-slate-500">Prueba con otra combinacion o cambia de tab.</p>
+        <p id="inventario-no-results-title" class="text-sm font-semibold text-slate-700">No hay productos para este filtro.</p>
+        <p id="inventario-no-results-body" class="mt-1 text-xs text-slate-500">Prueba con otra combinacion o cambia de tab.</p>
       </div>
       <div id="inventario-products-infinite-sentinel" class="mt-4 flex justify-center <%= @products_next_page.present? ? '' : 'hidden' %>">
         <div class="inline-flex items-center gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-2 text-sm font-semibold text-sky-700 shadow-sm">
@@ -232,6 +232,8 @@
 
       const productsGrid = document.getElementById('inventario-product-grid');
       const noResults = document.getElementById('inventario-products-no-results');
+      const noResultsTitle = document.getElementById('inventario-no-results-title');
+      const noResultsBody = document.getElementById('inventario-no-results-body');
       const infiniteSentinel = document.getElementById('inventario-products-infinite-sentinel');
       const searchInput = document.getElementById('inventario-item-search');
       const searchClear = document.getElementById('inventario-item-search-clear');
@@ -267,7 +269,14 @@
       const diffClose = document.getElementById('inventario-diff-close');
       const diffSave = document.getElementById('inventario-diff-save');
 
-      if (!productsGrid || !searchInput || !startAuditButton || !panelToggle || !statusModal || !diffModal || !diffInput || !markAllExactButton) return;
+      if (!productsGrid || !searchInput || !startAuditButton || !panelToggle || !statusModal || !diffModal || !diffInput || !markAllExactButton || !noResultsTitle || !noResultsBody) return;
+
+      const currentAuditCounts = () => {
+        const audited = auditedItemsList().length;
+        const total = state.catalogCount;
+        const pending = Math.max(total - audited, 0);
+        return { audited, total, pending };
+      };
 
       const formatNumber = (value, fractionDigits = 2) => {
         const numeric = Number(value || 0);
@@ -357,8 +366,17 @@
 
       const renderGrid = () => {
         const products = currentVisibleProducts();
+        const { pending } = currentAuditCounts();
 
         if (!products.length) {
+          if (state.activeTab === 'pending' && pending === 0) {
+            noResultsTitle.textContent = 'Todos los productos ya han sido auditados.';
+            noResultsBody.textContent = 'Puedes finalizar la auditoria.';
+          } else {
+            noResultsTitle.textContent = 'No hay productos para este filtro.';
+            noResultsBody.textContent = 'Prueba con otra combinacion o cambia de tab.';
+          }
+
           productsGrid.innerHTML = '';
           noResults.classList.remove('hidden');
         } else {
@@ -409,9 +427,7 @@
       const auditedItemsList = () => Array.from(state.auditedItemsByProductId.values());
 
       const refreshSummary = () => {
-        const auditedCount = auditedItemsList().length;
-        const total = state.catalogCount;
-        const pending = Math.max(total - auditedCount, 0);
+        const { audited: auditedCount, total, pending } = currentAuditCounts();
         const percent = total > 0 ? ((auditedCount / total) * 100) : 0;
 
         summaryTotal.innerHTML = `<i data-lucide="boxes" class="h-3.5 w-3.5"></i>${total} productos`;
@@ -432,7 +448,7 @@
         }
 
         markAllExactButton.disabled = !state.audit;
-        finalizeButton.disabled = !state.audit || pending > 0 || total === 0;
+        finalizeButton.disabled = !state.audit || pending > 0;
 
         if (window.lucide?.createIcons) window.lucide.createIcons();
       };
@@ -471,8 +487,10 @@
       };
 
       const updateSentinelVisibility = () => {
+        const { pending } = currentAuditCounts();
         const shouldShow = Boolean(state.nextPage);
-        infiniteSentinel.classList.toggle('hidden', !shouldShow);
+        const hideByAuditState = state.activeTab === 'pending' && pending === 0;
+        infiniteSentinel.classList.toggle('hidden', !shouldShow || hideByAuditState);
       };
 
       const setActiveTab = (nextTab) => {
@@ -483,6 +501,7 @@
             ? 'rounded-full border border-sky-600 bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-sky-200'
             : 'rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600';
         });
+        updateSentinelVisibility();
         renderGrid();
       };
 
