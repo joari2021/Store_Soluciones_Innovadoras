@@ -8,7 +8,7 @@ class InventariosController < ApplicationController
   def index
     products_scope = filtered_inventory_products_scope(query: nil, category_name: nil)
 
-    @inventory_catalog_count = inventory_products_scope.count
+    @inventory_catalog_count = inventory_product_ids_scope.count
     @products_total_count = products_scope.count
     @productos = paginate_scope(products_scope, page: 1, items: INVENTORY_ITEMS_PER_PAGE)
     @products_next_page = next_page_for(total_count: @products_total_count, page: 1, items: INVENTORY_ITEMS_PER_PAGE)
@@ -40,7 +40,7 @@ class InventariosController < ApplicationController
     render json: {
       products: build_products_payload(productos),
       total_count: total_count,
-      catalog_count: inventory_products_scope.count,
+      catalog_count: inventory_product_ids_scope.count,
       next_page: next_page_for(total_count: total_count, page: page, items: INVENTORY_ITEMS_PER_PAGE),
     }
   end
@@ -117,6 +117,9 @@ class InventariosController < ApplicationController
     }
   rescue ActiveRecord::RecordInvalid => e
     render json: { error: e.record.errors.full_messages.to_sentence }, status: :unprocessable_entity
+  rescue StandardError => e
+    Rails.logger.error("[Inventario] Error audit_item: #{e.class} - #{e.message}")
+    render json: { error: 'Ocurrio un error al guardar la auditoria.' }, status: :internal_server_error
   end
 
   def remove_audit_item
@@ -136,7 +139,7 @@ class InventariosController < ApplicationController
   def finalize_audit
     return render_no_active_audit if @active_audit.blank?
 
-    active_product_ids = inventory_products_scope.pluck(:id)
+    active_product_ids = inventory_product_ids_scope.pluck(:id)
     audited_product_ids = @active_audit.inventory_audit_items.where(producto_id: active_product_ids).distinct.pluck(:producto_id)
     missing_ids = active_product_ids - audited_product_ids
 
@@ -169,11 +172,17 @@ class InventariosController < ApplicationController
   end
 
   def inventory_products_scope
-    scope = current_business
-            .productos
-            .with_attached_foto
-            .includes(:categoria, :product_variations, :stock_lot_variations, :stock_lots)
-            .order(:descripcion, :id)
+      scope = inventory_product_ids_scope
+        .with_attached_foto
+        .includes(:categoria, :product_variations, :stock_lot_variations, :stock_lots)
+        .order(:descripcion, :id)
+
+      scope
+    end
+
+    def inventory_product_ids_scope
+      scope = current_business
+        .productos
 
     scope = scope.where(available: true) if Producto.column_names.include?('available')
     scope = scope.where(show_in_catalog: true) if Producto.column_names.include?('show_in_catalog')
@@ -259,8 +268,8 @@ class InventariosController < ApplicationController
   def serialize_audit(audit)
     return nil if audit.blank?
 
-    total_count = inventory_products_scope.count
-    audited_count = audit.inventory_audit_items.where(producto_id: inventory_products_scope.select(:id)).distinct.count(:producto_id)
+    total_count = inventory_product_ids_scope.count
+    audited_count = audit.inventory_audit_items.where(producto_id: inventory_product_ids_scope.select(:id)).distinct.count(:producto_id)
     percent = total_count.positive? ? ((audited_count.to_d / total_count) * 100).round(2).to_f : 0.0
 
     {
