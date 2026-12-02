@@ -13,7 +13,6 @@
         <% end %>
       </div>
     </div>
-
     <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
       <div class="grid grid-cols-[minmax(0,0.5fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.6fr)_minmax(0,0.6fr)_minmax(0,0.8fr)_minmax(0,0.9fr)] gap-3 border-b border-sky-100 bg-sky-50/70 px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">
         <div>Id</div>
@@ -24,7 +23,6 @@
         <div class="text-center">Diferencias</div>
         <div class="text-right">Detalle</div>
       </div>
-
       <% if @audits.any? %>
         <% @audits.each do |audit| %>
           <% items = audit.inventory_audit_items.to_a %>
