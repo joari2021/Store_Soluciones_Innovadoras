@@ -167,6 +167,7 @@ Rails.application.routes.draw do
   end
   resources :inventarios, path: "inventario", only: %i[index] do
     collection do
+      get :finalizadas
       get :catalog_products
       get :products_snapshot
       post :start_audit

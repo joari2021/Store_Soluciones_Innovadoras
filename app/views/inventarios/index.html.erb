@@ -31,6 +31,10 @@
           </div>
         </div>
         <div class="flex w-full flex-col gap-2 xl:w-auto xl:items-end">
+          <%= link_to finalizadas_inventarios_path, class: "inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm font-semibold text-cyan-700 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-cyan-100 xl:w-auto" do %>
+            <i data-lucide="history" class="h-4 w-4"></i>
+            Ver auditorias finalizadas
+          <% end %>
           <button id="inventario-start-audit" type="button" class="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-emerald-100 xl:w-auto">
             <i data-lucide="play-circle" class="h-4 w-4"></i>
             Iniciar sesion de auditoria
@@ -54,17 +58,14 @@
     </div>
     <div class="space-y-4 rounded-3xl border border-slate-200 bg-white/95 p-4 shadow-sm sm:p-5">
       <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div id="inventario-category-filters" class="flex flex-wrap gap-2">
-          <button type="button" data-inventory-category="" class="inventory-category-filter inline-flex items-center gap-2 rounded-full border border-sky-600 bg-sky-600 px-3 py-1 text-xs font-semibold text-white shadow-sm">
-            <span>Todas</span>
-            <span class="inline-flex min-w-[1.2rem] items-center justify-center rounded-full bg-white/20 px-1.5 py-0.5 text-[11px] font-bold text-white"><%= @inventory_catalog_count %></span>
-          </button>
-          <% @product_categories.each do |nombre_categoria, cantidad_items| %>
-            <button type="button" data-inventory-category="<%= nombre_categoria %>" class="inventory-category-filter inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-white px-3 py-1 text-xs font-semibold text-cyan-700 ring-1 ring-cyan-200 transition-colors hover:bg-cyan-50">
-              <span><%= nombre_categoria %></span>
-              <span class="inline-flex min-w-[1.2rem] items-center justify-center rounded-full bg-cyan-100 px-1.5 py-0.5 text-[11px] font-bold text-cyan-700"><%= cantidad_items %></span>
-            </button>
-          <% end %>
+        <div class="w-full max-w-sm">
+          <label for="inventario-category-select" class="text-xs font-semibold uppercase tracking-wide text-slate-500">Categoria</label>
+          <select id="inventario-category-select" class="mt-1 w-full rounded-2xl border border-cyan-200 bg-white px-3 py-2.5 text-sm font-semibold text-cyan-700 shadow-sm focus:border-sky-500 focus:ring-sky-500">
+            <option value="">Todas (<%= @inventory_catalog_count %>)</option>
+            <% @product_categories.each do |nombre_categoria, cantidad_items| %>
+              <option value="<%= nombre_categoria %>"><%= nombre_categoria %> (<%= cantidad_items %>)</option>
+            <% end %>
+          </select>
         </div>
         <div class="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 p-1.5 shadow-inner shadow-slate-100 w-fit">
           <button type="button" id="inventario-tab-pending" data-inventory-tab="pending" class="rounded-full border border-sky-600 bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-sky-200">Sin auditar</button>
@@ -237,7 +238,7 @@
       const infiniteSentinel = document.getElementById('inventario-products-infinite-sentinel');
       const searchInput = document.getElementById('inventario-item-search');
       const searchClear = document.getElementById('inventario-item-search-clear');
-      const categoryButtons = () => Array.from(document.querySelectorAll('.inventory-category-filter'));
+      const categorySelect = document.getElementById('inventario-category-select');
       const tabButtons = () => Array.from(document.querySelectorAll('[data-inventory-tab]'));
 
       const summaryTotal = document.getElementById('inventario-summary-total');
@@ -269,7 +270,7 @@
       const diffClose = document.getElementById('inventario-diff-close');
       const diffSave = document.getElementById('inventario-diff-save');
 
-      if (!productsGrid || !searchInput || !startAuditButton || !panelToggle || !statusModal || !diffModal || !diffInput || !markAllExactButton || !noResultsTitle || !noResultsBody) return;
+      if (!productsGrid || !searchInput || !startAuditButton || !panelToggle || !statusModal || !diffModal || !diffInput || !markAllExactButton || !noResultsTitle || !noResultsBody || !categorySelect) return;
 
       const currentAuditCounts = () => {
         const audited = auditedItemsList().length;
@@ -507,16 +508,7 @@
 
       const setActiveCategory = (categoryName) => {
         state.selectedCategory = categoryName || '';
-        categoryButtons().forEach((button) => {
-          const isActive = (button.getAttribute('data-inventory-category') || '') === state.selectedCategory;
-          if (isActive) {
-            button.classList.add('border-sky-600', 'bg-sky-600', 'text-white');
-            button.classList.remove('border-cyan-200', 'bg-white', 'text-cyan-700', 'ring-1', 'ring-cyan-200');
-          } else {
-            button.classList.remove('border-sky-600', 'bg-sky-600', 'text-white');
-            button.classList.add('border-cyan-200', 'bg-white', 'text-cyan-700', 'ring-1', 'ring-cyan-200');
-          }
-        });
+        categorySelect.value = state.selectedCategory;
       };
 
       const fetchJson = async (url, options = {}) => {
@@ -869,11 +861,9 @@
         refreshCatalog(true, 1);
       });
 
-      categoryButtons().forEach((button) => {
-        button.addEventListener('click', () => {
-          setActiveCategory(button.getAttribute('data-inventory-category') || '');
-          refreshCatalog(true, 1);
-        });
+      categorySelect.addEventListener('change', () => {
+        setActiveCategory(categorySelect.value || '');
+        refreshCatalog(true, 1);
       });
 
       tabButtons().forEach((button) => {

@@ -25,6 +25,15 @@ class InventariosController < ApplicationController
     @audited_items_payload = build_audit_items_payload(@active_audit)
   end
 
+  def finalizadas
+    @audits = current_business
+      .inventory_audits
+      .finished
+      .includes(:user, inventory_audit_items: :producto)
+      .order(finished_at: :desc, id: :desc)
+      .limit(150)
+  end
+
   def catalog_products
     page = params[:page].to_i
     page = 1 if page < 1

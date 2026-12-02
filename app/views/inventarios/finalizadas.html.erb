@@ -1,0 +1,70 @@
+<section class="fade-in">
+  <div class="space-y-6">
+    <div class="rounded-3xl border border-slate-200 bg-white/95 p-4 shadow-sm sm:p-5">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Historial</p>
+          <h1 class="mt-1 text-xl font-black text-slate-800 sm:text-2xl">Auditorias finalizadas</h1>
+          <p class="mt-1 text-sm text-slate-500">Registro historico de sesiones de auditoria cerradas.</p>
+        </div>
+        <%= link_to inventarios_path, class: "inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50" do %>
+          <i data-lucide="arrow-left" class="h-4 w-4"></i>
+          Volver a auditoria
+        <% end %>
+      </div>
+    </div>
+
+    <div class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+      <div class="grid grid-cols-[minmax(0,0.5fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.6fr)_minmax(0,0.6fr)_minmax(0,0.8fr)_minmax(0,0.9fr)] gap-3 border-b border-sky-100 bg-sky-50/70 px-4 py-3 text-xs font-bold uppercase tracking-wider text-slate-500">
+        <div>Id</div>
+        <div>Iniciada</div>
+        <div>Finalizada</div>
+        <div>Responsable</div>
+        <div class="text-center">Auditados</div>
+        <div class="text-center">Diferencias</div>
+        <div class="text-right">Detalle</div>
+      </div>
+
+      <% if @audits.any? %>
+        <% @audits.each do |audit| %>
+          <% items = audit.inventory_audit_items.to_a %>
+          <% total_items = items.size %>
+          <% faltantes = items.count(&:faltante?) %>
+          <% sobrantes = items.count(&:sobrante?) %>
+          <% exactos = items.count(&:exacto?) %>
+          <div class="grid grid-cols-[minmax(0,0.5fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.6fr)_minmax(0,0.6fr)_minmax(0,0.8fr)_minmax(0,0.9fr)] items-center gap-3 border-b border-slate-100 px-4 py-3 text-sm text-slate-700 last:border-b-0">
+            <div class="font-semibold text-slate-800">#<%= audit.id %></div>
+            <div>
+              <p><%= audit.started_at&.strftime('%d/%m/%Y') || '--' %></p>
+              <p class="text-xs text-slate-500"><%= audit.started_at&.strftime('%H:%M') || '--' %></p>
+            </div>
+            <div>
+              <p><%= audit.finished_at&.strftime('%d/%m/%Y') || '--' %></p>
+              <p class="text-xs text-slate-500"><%= audit.finished_at&.strftime('%H:%M') || '--' %></p>
+            </div>
+            <div class="font-medium"><%= audit.user&.display_name.presence || 'Sin usuario' %></div>
+            <div class="text-center">
+              <span class="inline-flex items-center rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 ring-1 ring-sky-100"><%= total_items %></span>
+            </div>
+            <div class="text-center">
+              <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-100">
+                F: <%= faltantes %>
+              </span>
+              <span class="ml-1 inline-flex items-center gap-1 rounded-full bg-cyan-50 px-2.5 py-1 text-xs font-semibold text-cyan-700 ring-1 ring-cyan-100">
+                S: <%= sobrantes %>
+              </span>
+            </div>
+            <div class="text-right text-xs text-slate-500">
+              Exactos: <span class="font-semibold text-emerald-700"><%= exactos %></span>
+            </div>
+          </div>
+        <% end %>
+      <% else %>
+        <div class="px-4 py-10 text-center">
+          <p class="text-sm font-semibold text-slate-700">Aun no hay auditorias finalizadas.</p>
+          <p class="mt-1 text-xs text-slate-500">Cuando cierres una auditoria, aparecera aqui.</p>
+        </div>
+      <% end %>
+    </div>
+  </div>
+</section>
