@@ -274,6 +274,7 @@ class Business < ApplicationRecord
   has_many :expense_categories, dependent: :nullify
   has_many :requested_products, dependent: :destroy
   has_many :requested_product_events, dependent: :destroy
+  has_many :inventory_audits, dependent: :destroy
   has_one_attached :logo
   has_one_attached :banner
   has_one_attached :banner_2

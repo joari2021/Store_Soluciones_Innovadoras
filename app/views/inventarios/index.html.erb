@@ -1,0 +1,882 @@
+<script type="application/json" id="inventario-products-data">
+  <%= raw ERB::Util.json_escape(@products_payload.to_json) %>
+</script>
+<script type="application/json" id="inventario-audit-data">
+  <%= raw ERB::Util.json_escape({
+    active_audit: @active_audit ? {
+      id: @active_audit.id,
+      status: @active_audit.status,
+      started_at: @active_audit.started_at,
+      finished_at: @active_audit.finished_at,
+    } : nil,
+    items: @audited_items_payload,
+    next_page: @products_next_page,
+    total_count: @products_total_count,
+    catalog_count: @inventory_catalog_count,
+  }.to_json) %>
+</script>
+
+<section id="tab-inventario" class="fade-in">
+  <div class="space-y-6 h-full pb-24">
+    <div class="rounded-3xl border border-slate-200 bg-white/95 p-4 shadow-sm sm:p-5">
+      <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+        <div class="w-full max-w-2xl">
+          <p class="text-xs font-semibold uppercase tracking-[0.22em] text-slate-500">Auditoria de inventario</p>
+          <h1 class="mt-1 text-xl font-black text-slate-800 sm:text-2xl">Control fisico sin tocar stock real</h1>
+          <p class="mt-1 text-sm text-slate-500">Compara el inventario del sistema contra el conteo real. Solo se guarda la auditoria.</p>
+          <div class="relative mt-3">
+            <input id="inventario-item-search" type="text" placeholder="Buscar por producto, variacion o categoria" class="w-full rounded-2xl border border-slate-200 bg-slate-50/60 px-4 py-3 pr-11 text-sm text-slate-700 shadow-sm focus:border-sky-500 focus:bg-white focus:ring-sky-500">
+            <button id="inventario-item-search-clear" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 h-7 w-7 rounded-full bg-slate-100 p-0 text-center leading-none text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700" aria-label="Limpiar busqueda">
+              <i data-lucide="x" class="pointer-events-none absolute left-[54%] top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2"></i>
+            </button>
+          </div>
+        </div>
+        <div class="flex w-full flex-col gap-2 xl:w-auto xl:items-end">
+          <button id="inventario-start-audit" type="button" class="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-emerald-100 xl:w-auto">
+            <i data-lucide="play-circle" class="h-4 w-4"></i>
+            Iniciar sesion de auditoria
+          </button>
+          <div class="flex flex-wrap items-center gap-2 xl:justify-end">
+            <span id="inventario-summary-total" class="inline-flex items-center gap-2 rounded-full bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 ring-1 ring-sky-100">
+              <i data-lucide="boxes" class="h-3.5 w-3.5"></i>
+              0 productos
+            </span>
+            <span id="inventario-summary-progress" class="inline-flex items-center gap-2 rounded-full bg-cyan-50 px-3 py-1 text-xs font-semibold text-cyan-700 ring-1 ring-cyan-100">
+              <i data-lucide="check-check" class="h-3.5 w-3.5"></i>
+              0% auditado
+            </span>
+            <span id="inventario-summary-pending" class="inline-flex items-center gap-2 rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-100">
+              <i data-lucide="hourglass" class="h-3.5 w-3.5"></i>
+              0 pendientes
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="space-y-4 rounded-3xl border border-slate-200 bg-white/95 p-4 shadow-sm sm:p-5">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div id="inventario-category-filters" class="flex flex-wrap gap-2">
+          <button type="button" data-inventory-category="" class="inventory-category-filter inline-flex items-center gap-2 rounded-full border border-sky-600 bg-sky-600 px-3 py-1 text-xs font-semibold text-white shadow-sm">
+            <span>Todas</span>
+            <span class="inline-flex min-w-[1.2rem] items-center justify-center rounded-full bg-white/20 px-1.5 py-0.5 text-[11px] font-bold text-white"><%= @inventory_catalog_count %></span>
+          </button>
+          <% @product_categories.each do |nombre_categoria, cantidad_items| %>
+            <button type="button" data-inventory-category="<%= nombre_categoria %>" class="inventory-category-filter inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-white px-3 py-1 text-xs font-semibold text-cyan-700 ring-1 ring-cyan-200 transition-colors hover:bg-cyan-50">
+              <span><%= nombre_categoria %></span>
+              <span class="inline-flex min-w-[1.2rem] items-center justify-center rounded-full bg-cyan-100 px-1.5 py-0.5 text-[11px] font-bold text-cyan-700"><%= cantidad_items %></span>
+            </button>
+          <% end %>
+        </div>
+        <div class="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 p-1.5 shadow-inner shadow-slate-100 w-fit">
+          <button type="button" id="inventario-tab-pending" data-inventory-tab="pending" class="rounded-full border border-sky-600 bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-sky-200">Sin auditar</button>
+          <button type="button" id="inventario-tab-audited" data-inventory-tab="audited" class="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600">Auditados</button>
+        </div>
+      </div>
+
+      <div id="inventario-product-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5"></div>
+
+      <div id="inventario-products-no-results" class="hidden rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 p-5 text-center">
+        <p class="text-sm font-semibold text-slate-700">No hay productos para este filtro.</p>
+        <p class="mt-1 text-xs text-slate-500">Prueba con otra combinacion o cambia de tab.</p>
+      </div>
+
+      <div id="inventario-products-infinite-sentinel" class="mt-4 flex justify-center <%= @products_next_page.present? ? '' : 'hidden' %>">
+        <div class="inline-flex items-center gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-2 text-sm font-semibold text-sky-700 shadow-sm">
+          <span class="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-sky-400"></span>
+          Cargando mas productos...
+        </div>
+      </div>
+    </div>
+
+    <button id="inventario-panel-toggle" type="button" class="fixed bottom-6 right-6 z-40 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-2xl shadow-slate-300 transition-all hover:-translate-y-0.5 hover:bg-slate-800">
+      <i data-lucide="clipboard-list" class="h-5 w-5"></i>
+      <span id="inventario-panel-count" class="absolute -top-2 -right-2 hidden min-w-[1.7rem] items-center justify-center rounded-full bg-rose-500 px-1.5 py-0.5 text-[11px] font-bold text-white shadow">0</span>
+    </button>
+  </div>
+</section>
+
+<div id="inventario-panel-modal" class="fixed inset-0 z-50 pointer-events-none" aria-hidden="true">
+  <div id="inventario-panel-backdrop" class="absolute inset-0 bg-slate-900/40 opacity-0 transition-opacity duration-300"></div>
+  <div id="inventario-panel" class="absolute right-0 top-0 h-full w-full max-w-xl translate-x-full transform transition-transform duration-300 ease-out">
+    <div class="flex h-full flex-col overflow-hidden rounded-l-3xl border border-slate-200 bg-white/95 shadow-2xl">
+      <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-4">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-slate-900 text-white">
+            <i data-lucide="clipboard-check" class="h-4 w-4"></i>
+          </span>
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-400">Panel de auditoria</p>
+            <p class="text-base font-bold text-slate-800">Productos auditados</p>
+          </div>
+        </div>
+        <button id="inventario-panel-close" type="button" class="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-600 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-rose-100 hover:text-rose-700">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+
+      <div class="app-thin-scrollbar flex-1 overflow-y-auto p-4 sm:p-5">
+        <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-sky-900 to-cyan-700 p-5 text-white shadow-lg shadow-sky-200/40">
+          <p class="text-xs font-semibold uppercase tracking-[0.24em] text-sky-100/80">Progreso</p>
+          <h2 class="mt-2 text-xl font-bold">Auditoria en curso</h2>
+          <p class="mt-1 text-sm text-sky-100/80">Finaliza solo cuando todo el catalogo activo este auditado.</p>
+        </div>
+
+        <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+          <input id="inventario-panel-search" type="text" placeholder="Buscar auditado" class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm text-slate-700 focus:border-sky-500 focus:bg-white focus:ring-sky-500">
+        </div>
+
+        <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div class="max-h-[52vh] overflow-auto app-thin-scrollbar">
+            <table class="min-w-full text-xs">
+              <thead class="bg-slate-100 text-slate-600">
+                <tr>
+                  <th class="px-3 py-2 text-left font-semibold uppercase tracking-wide">Producto</th>
+                  <th class="px-3 py-2 text-left font-semibold uppercase tracking-wide">Estado</th>
+                  <th class="px-3 py-2 text-left font-semibold uppercase tracking-wide">Diferencia</th>
+                  <th class="px-3 py-2 text-right font-semibold uppercase tracking-wide">Accion</th>
+                </tr>
+              </thead>
+              <tbody id="inventario-audited-table-body"></tbody>
+            </table>
+          </div>
+          <p id="inventario-audited-empty" class="px-4 py-6 text-center text-xs text-slate-500">Aun no hay productos auditados.</p>
+        </div>
+      </div>
+
+      <div class="border-t border-slate-100 bg-white px-4 py-4">
+        <button id="inventario-finalize-audit" type="button" class="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50" disabled>
+          <i data-lucide="check-circle-2" class="h-4 w-4"></i>
+          Finalizar auditoria
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="inventario-status-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/55 p-4">
+  <div class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Registrar auditoria</p>
+        <h3 id="inventario-status-title" class="mt-1 text-base font-bold text-slate-800">Producto</h3>
+      </div>
+      <button id="inventario-status-close" type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:bg-slate-100">
+        <i data-lucide="x" class="h-4 w-4"></i>
+      </button>
+    </div>
+    <p id="inventario-status-stock" class="mt-2 text-sm text-slate-500"></p>
+    <div class="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+      <button type="button" data-inventory-status-choice="exacto" class="inventory-status-choice rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-3 text-sm font-semibold text-emerald-700 hover:bg-emerald-100">Exacto</button>
+      <button type="button" data-inventory-status-choice="faltante" class="inventory-status-choice rounded-2xl border border-amber-200 bg-amber-50 px-3 py-3 text-sm font-semibold text-amber-700 hover:bg-amber-100">Faltante</button>
+      <button type="button" data-inventory-status-choice="sobrante" class="inventory-status-choice rounded-2xl border border-cyan-200 bg-cyan-50 px-3 py-3 text-sm font-semibold text-cyan-700 hover:bg-cyan-100">Sobrante</button>
+    </div>
+  </div>
+</div>
+
+<div id="inventario-diff-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-900/55 p-4">
+  <div class="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <p id="inventario-diff-kicker" class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Diferencia</p>
+        <h3 class="mt-1 text-base font-bold text-slate-800">Indica la cantidad</h3>
+      </div>
+      <button id="inventario-diff-close" type="button" class="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:bg-slate-100">
+        <i data-lucide="x" class="h-4 w-4"></i>
+      </button>
+    </div>
+    <div class="mt-4">
+      <label for="inventario-diff-input" class="text-xs font-semibold uppercase tracking-wide text-slate-500">Cantidad</label>
+      <input id="inventario-diff-input" type="text" inputmode="decimal" autocomplete="off" data-money-mask="true" data-money-symbol="" data-money-decimals="2" class="mt-1 w-full rounded-2xl border border-slate-200 bg-slate-50/60 px-3 py-3 text-sm font-semibold text-slate-700 focus:border-sky-500 focus:bg-white focus:ring-sky-500" placeholder="0,00">
+    </div>
+    <button id="inventario-diff-save" type="button" class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-700 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-sky-100">
+      <i data-lucide="save" class="h-4 w-4"></i>
+      Guardar auditoria
+    </button>
+  </div>
+</div>
+
+<script>
+  (() => {
+    const rootId = 'tab-inventario';
+
+    const initInventario = () => {
+      const root = document.getElementById(rootId);
+      if (!root || root.dataset.inventarioInit === '1') return;
+      root.dataset.inventarioInit = '1';
+
+      const productsDataEl = document.getElementById('inventario-products-data');
+      const auditDataEl = document.getElementById('inventario-audit-data');
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+      const parseJson = (el, fallback) => {
+        if (!el) return fallback;
+        try {
+          return JSON.parse(el.textContent || '') || fallback;
+        } catch (_error) {
+          return fallback;
+        }
+      };
+
+      const initialProducts = parseJson(productsDataEl, []);
+      const initialAuditPayload = parseJson(auditDataEl, {});
+
+      const state = {
+        productsById: new Map(),
+        orderedIds: [],
+        activeTab: 'pending',
+        selectedCategory: '',
+        searchQuery: '',
+        nextPage: initialAuditPayload.next_page || null,
+        filteredTotal: Number(initialAuditPayload.total_count || 0),
+        catalogCount: Number(initialAuditPayload.catalog_count || 0),
+        loadingCatalog: false,
+        audit: initialAuditPayload.active_audit || null,
+        auditedItemsByProductId: new Map(),
+        selectedProductId: null,
+        pendingStatusChoice: null,
+      };
+
+      const productsGrid = document.getElementById('inventario-product-grid');
+      const noResults = document.getElementById('inventario-products-no-results');
+      const infiniteSentinel = document.getElementById('inventario-products-infinite-sentinel');
+      const searchInput = document.getElementById('inventario-item-search');
+      const searchClear = document.getElementById('inventario-item-search-clear');
+      const categoryButtons = () => Array.from(document.querySelectorAll('.inventory-category-filter'));
+      const tabButtons = () => Array.from(document.querySelectorAll('[data-inventory-tab]'));
+
+      const summaryTotal = document.getElementById('inventario-summary-total');
+      const summaryProgress = document.getElementById('inventario-summary-progress');
+      const summaryPending = document.getElementById('inventario-summary-pending');
+      const startAuditButton = document.getElementById('inventario-start-audit');
+
+      const panelToggle = document.getElementById('inventario-panel-toggle');
+      const panelCount = document.getElementById('inventario-panel-count');
+      const panelModal = document.getElementById('inventario-panel-modal');
+      const panelBackdrop = document.getElementById('inventario-panel-backdrop');
+      const panel = document.getElementById('inventario-panel');
+      const panelClose = document.getElementById('inventario-panel-close');
+      const panelSearch = document.getElementById('inventario-panel-search');
+      const auditedTableBody = document.getElementById('inventario-audited-table-body');
+      const auditedEmpty = document.getElementById('inventario-audited-empty');
+      const finalizeButton = document.getElementById('inventario-finalize-audit');
+
+      const statusModal = document.getElementById('inventario-status-modal');
+      const statusTitle = document.getElementById('inventario-status-title');
+      const statusStock = document.getElementById('inventario-status-stock');
+      const statusClose = document.getElementById('inventario-status-close');
+      const statusChoices = () => Array.from(document.querySelectorAll('.inventory-status-choice'));
+
+      const diffModal = document.getElementById('inventario-diff-modal');
+      const diffKicker = document.getElementById('inventario-diff-kicker');
+      const diffInput = document.getElementById('inventario-diff-input');
+      const diffClose = document.getElementById('inventario-diff-close');
+      const diffSave = document.getElementById('inventario-diff-save');
+
+      if (!productsGrid || !searchInput || !startAuditButton || !panelToggle || !statusModal || !diffModal || !diffInput) return;
+
+      const formatNumber = (value, fractionDigits = 2) => {
+        const numeric = Number(value || 0);
+        return numeric.toLocaleString('es-VE', {
+          minimumFractionDigits: fractionDigits,
+          maximumFractionDigits: fractionDigits,
+        });
+      };
+
+      const formatStock = (value) => {
+        const numeric = Number(value || 0);
+        const precision = Number.isInteger(numeric) ? 0 : 3;
+        return formatNumber(numeric, precision);
+      };
+
+      const buildStatusBadge = (status) => {
+        if (status === 'exacto') {
+          return '<span class="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">Exacto</span>';
+        }
+        if (status === 'faltante') {
+          return '<span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-700">Faltante</span>';
+        }
+        return '<span class="inline-flex items-center rounded-full bg-cyan-100 px-2 py-0.5 text-[11px] font-semibold text-cyan-700">Sobrante</span>';
+      };
+
+      const inventoryStatusLabel = (status) => {
+        if (status === 'exacto') return 'exacto';
+        if (status === 'faltante') return 'faltante';
+        return 'sobrante';
+      };
+
+      const auditedItemForProduct = (productId) => state.auditedItemsByProductId.get(Number(productId));
+
+      const effectiveStock = (product) => {
+        const audited = auditedItemForProduct(product.id);
+        if (audited) return Number(audited.stock_sistema_momento || 0);
+        return Number(product.available_total || 0);
+      };
+
+      const setProducts = (products, replace = false) => {
+        if (replace) {
+          state.productsById.clear();
+          state.orderedIds = [];
+        }
+
+        products.forEach((product) => {
+          const parsed = {
+            id: Number(product.id),
+            name: String(product.name || ''),
+            display_name: String(product.display_name || product.name || ''),
+            category_name: String(product.category_name || ''),
+            presentation_suffix: String(product.presentation_suffix || ''),
+            image_url: product.image_url || null,
+            available_total: Number(product.available_total || 0),
+            variations: Array.isArray(product.variations) ? product.variations : [],
+          };
+
+          const alreadyExists = state.productsById.has(parsed.id);
+          state.productsById.set(parsed.id, parsed);
+          if (!alreadyExists) state.orderedIds.push(parsed.id);
+        });
+      };
+
+      setProducts(initialProducts, true);
+
+      (Array.isArray(initialAuditPayload.items) ? initialAuditPayload.items : []).forEach((item) => {
+        state.auditedItemsByProductId.set(Number(item.producto_id), item);
+      });
+
+      const currentVisibleProducts = () => {
+        const query = state.searchQuery.trim().toLowerCase();
+
+        return state.orderedIds
+          .map((id) => state.productsById.get(id))
+          .filter((product) => product)
+          .filter((product) => {
+            if (state.selectedCategory && product.category_name.toLowerCase() !== state.selectedCategory.toLowerCase()) return false;
+            if (!query) return true;
+            const searchable = `${product.display_name} ${product.name} ${product.category_name}`.toLowerCase();
+            return searchable.includes(query);
+          })
+          .filter((product) => {
+            const audited = Boolean(auditedItemForProduct(product.id));
+            return state.activeTab === 'audited' ? audited : !audited;
+          });
+      };
+
+      const renderGrid = () => {
+        const products = currentVisibleProducts();
+
+        if (!products.length) {
+          productsGrid.innerHTML = '';
+          noResults.classList.remove('hidden');
+        } else {
+          noResults.classList.add('hidden');
+          productsGrid.innerHTML = products.map((product) => {
+            const auditedItem = auditedItemForProduct(product.id);
+            const stockValue = effectiveStock(product);
+            const imageHtml = product.image_url
+              ? `<img src="${product.image_url}" alt="${product.display_name}" class="h-20 w-20 rounded-xl object-cover ring-1 ring-slate-200">`
+              : '<div class="flex h-20 w-20 items-center justify-center rounded-xl bg-slate-100 text-slate-400 ring-1 ring-slate-200"><i data-lucide="package" class="h-8 w-8"></i></div>';
+
+            const actionButton = auditedItem
+              ? `<button type="button" data-audit-remove="${product.id}" class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100"><i data-lucide="undo-2" class="h-3.5 w-3.5"></i>Revertir</button>`
+              : `<button type="button" data-audit-register="${product.id}" class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-100"><i data-lucide="clipboard-pen" class="h-3.5 w-3.5"></i>Auditar</button>`;
+
+            const auditInfo = auditedItem
+              ? `<div class="mt-2 flex items-center justify-between gap-2">${buildStatusBadge(auditedItem.status)}<span class="text-[11px] font-semibold text-slate-500">${auditedItem.status === 'exacto' ? 'Sin diferencia' : `Dif: ${formatNumber(auditedItem.quantity_difference, 2)}`}</span></div>`
+              : '<p class="mt-2 text-[11px] text-slate-500">Pendiente por auditar</p>';
+
+            return `
+              <article class="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                <div class="flex items-start gap-3">
+                  ${imageHtml}
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs font-semibold uppercase tracking-wide text-cyan-700">${product.category_name || 'Sin categoria'}</p>
+                    <h3 class="mt-1 text-sm font-bold text-slate-800 break-words">${product.display_name}</h3>
+                    <p class="mt-1 text-xs text-slate-500">Stock sistema: <span class="font-semibold text-slate-700">${formatStock(stockValue)} ${product.presentation_suffix}</span></p>
+                    ${auditInfo}
+                  </div>
+                </div>
+                <div class="mt-3">${actionButton}</div>
+              </article>
+            `;
+          }).join('');
+        }
+
+        if (window.lucide?.createIcons) window.lucide.createIcons();
+
+        productsGrid.querySelectorAll('[data-audit-register]').forEach((button) => {
+          button.addEventListener('click', () => openStatusModal(Number(button.getAttribute('data-audit-register'))));
+        });
+
+        productsGrid.querySelectorAll('[data-audit-remove]').forEach((button) => {
+          button.addEventListener('click', () => removeAuditItem(Number(button.getAttribute('data-audit-remove'))));
+        });
+      };
+
+      const auditedItemsList = () => Array.from(state.auditedItemsByProductId.values());
+
+      const refreshSummary = () => {
+        const auditedCount = auditedItemsList().length;
+        const total = state.catalogCount;
+        const pending = Math.max(total - auditedCount, 0);
+        const percent = total > 0 ? ((auditedCount / total) * 100) : 0;
+
+        summaryTotal.innerHTML = `<i data-lucide="boxes" class="h-3.5 w-3.5"></i>${total} productos`;
+        summaryProgress.innerHTML = `<i data-lucide="check-check" class="h-3.5 w-3.5"></i>${formatNumber(percent, 2)}% auditado`;
+        summaryPending.innerHTML = `<i data-lucide="hourglass" class="h-3.5 w-3.5"></i>${pending} pendientes`;
+
+        panelCount.textContent = String(auditedCount);
+        panelCount.classList.toggle('hidden', auditedCount === 0);
+
+        if (state.audit) {
+          startAuditButton.innerHTML = '<i data-lucide="shield-check" class="h-4 w-4"></i>Sesion activa';
+          startAuditButton.classList.remove('border-emerald-200', 'bg-emerald-50', 'text-emerald-700');
+          startAuditButton.classList.add('border-sky-200', 'bg-sky-50', 'text-sky-700');
+        } else {
+          startAuditButton.innerHTML = '<i data-lucide="play-circle" class="h-4 w-4"></i>Iniciar sesion de auditoria';
+          startAuditButton.classList.add('border-emerald-200', 'bg-emerald-50', 'text-emerald-700');
+          startAuditButton.classList.remove('border-sky-200', 'bg-sky-50', 'text-sky-700');
+        }
+
+        finalizeButton.disabled = !state.audit || pending > 0 || total === 0;
+
+        if (window.lucide?.createIcons) window.lucide.createIcons();
+      };
+
+      const renderPanelRows = () => {
+        const query = panelSearch.value.trim().toLowerCase();
+        const rows = auditedItemsList()
+          .filter((item) => {
+            if (!query) return true;
+            const name = String(item.product_name || '').toLowerCase();
+            return name.includes(query);
+          })
+          .sort((a, b) => String(a.product_name || '').localeCompare(String(b.product_name || ''), 'es'));
+
+        auditedEmpty.classList.toggle('hidden', rows.length > 0);
+        auditedTableBody.innerHTML = rows.map((item) => {
+          const differenceLabel = item.status === 'exacto'
+            ? '0,00'
+            : formatNumber(item.quantity_difference, 2);
+
+          return `
+            <tr class="border-t border-slate-100">
+              <td class="px-3 py-2 align-top text-slate-700">${item.product_name || '-'}</td>
+              <td class="px-3 py-2 align-top">${buildStatusBadge(item.status)}</td>
+              <td class="px-3 py-2 align-top text-slate-600">${differenceLabel}</td>
+              <td class="px-3 py-2 text-right align-top">
+                <button type="button" data-panel-remove="${item.producto_id}" class="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100">Quitar</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        auditedTableBody.querySelectorAll('[data-panel-remove]').forEach((button) => {
+          button.addEventListener('click', () => removeAuditItem(Number(button.getAttribute('data-panel-remove'))));
+        });
+      };
+
+      const updateSentinelVisibility = () => {
+        const shouldShow = Boolean(state.nextPage);
+        infiniteSentinel.classList.toggle('hidden', !shouldShow);
+      };
+
+      const setActiveTab = (nextTab) => {
+        state.activeTab = nextTab;
+        tabButtons().forEach((button) => {
+          const isActive = button.getAttribute('data-inventory-tab') === nextTab;
+          button.className = isActive
+            ? 'rounded-full border border-sky-600 bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-sky-200'
+            : 'rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600';
+        });
+        renderGrid();
+      };
+
+      const setActiveCategory = (categoryName) => {
+        state.selectedCategory = categoryName || '';
+        categoryButtons().forEach((button) => {
+          const isActive = (button.getAttribute('data-inventory-category') || '') === state.selectedCategory;
+          if (isActive) {
+            button.classList.add('border-sky-600', 'bg-sky-600', 'text-white');
+            button.classList.remove('border-cyan-200', 'bg-white', 'text-cyan-700', 'ring-1', 'ring-cyan-200');
+          } else {
+            button.classList.remove('border-sky-600', 'bg-sky-600', 'text-white');
+            button.classList.add('border-cyan-200', 'bg-white', 'text-cyan-700', 'ring-1', 'ring-cyan-200');
+          }
+        });
+      };
+
+      const fetchJson = async (url, options = {}) => {
+        const response = await fetch(url, {
+          headers: {
+            'Accept': 'application/json',
+            'X-CSRF-Token': csrfToken,
+            ...(options.headers || {}),
+          },
+          ...options,
+        });
+
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          const message = payload.error || 'No se pudo completar la operacion.';
+          throw new Error(message);
+        }
+        return payload;
+      };
+
+      const buildCatalogUrl = (page) => {
+        const params = new URLSearchParams();
+        params.set('page', String(page));
+        if (state.searchQuery.trim()) params.set('q', state.searchQuery.trim());
+        if (state.selectedCategory) params.set('category', state.selectedCategory);
+        return `<%= catalog_products_inventarios_path %>?${params.toString()}`;
+      };
+
+      const refreshCatalog = async (replace = true, explicitPage = 1) => {
+        if (state.loadingCatalog) return;
+        state.loadingCatalog = true;
+
+        try {
+          const payload = await fetchJson(buildCatalogUrl(explicitPage));
+          setProducts(Array.isArray(payload.products) ? payload.products : [], replace);
+          state.nextPage = payload.next_page || null;
+          state.filteredTotal = Number(payload.total_count || 0);
+          state.catalogCount = Number(payload.catalog_count || state.catalogCount || 0);
+          updateSentinelVisibility();
+          refreshSummary();
+          renderGrid();
+        } finally {
+          state.loadingCatalog = false;
+        }
+      };
+
+      const loadNextPage = async () => {
+        if (!state.nextPage || state.loadingCatalog) return;
+        await refreshCatalog(false, state.nextPage);
+      };
+
+      const openPanel = () => {
+        panelModal.classList.remove('pointer-events-none');
+        panelModal.setAttribute('aria-hidden', 'false');
+        panelBackdrop.classList.remove('opacity-0');
+        panel.classList.remove('translate-x-full');
+      };
+
+      const closePanel = () => {
+        panelBackdrop.classList.add('opacity-0');
+        panel.classList.add('translate-x-full');
+        panelModal.setAttribute('aria-hidden', 'true');
+        setTimeout(() => panelModal.classList.add('pointer-events-none'), 280);
+      };
+
+      const openStatusModal = (productId) => {
+        if (!state.audit) {
+          if (window.Swal?.fire) {
+            window.Swal.fire({ icon: 'warning', title: 'Inicia la auditoria', text: 'Primero debes iniciar una sesion de auditoria.' });
+          }
+          return;
+        }
+
+        const product = state.productsById.get(Number(productId));
+        if (!product) return;
+
+        state.selectedProductId = product.id;
+        state.pendingStatusChoice = null;
+
+        statusTitle.textContent = product.display_name;
+        statusStock.textContent = `Stock sistema al momento: ${formatStock(product.available_total)} ${product.presentation_suffix}`;
+        statusModal.classList.remove('hidden');
+        statusModal.classList.add('flex');
+      };
+
+      const closeStatusModal = () => {
+        statusModal.classList.add('hidden');
+        statusModal.classList.remove('flex');
+      };
+
+      const openDiffModal = (status) => {
+        state.pendingStatusChoice = status;
+        diffKicker.textContent = status === 'faltante' ? 'Registrar faltante' : 'Registrar sobrante';
+        diffInput.value = '';
+        if (window.MoneyInputMask?.setValue) window.MoneyInputMask.setValue(diffInput, 0, '');
+        if (window.MoneyInputMask?.init) window.MoneyInputMask.init(diffModal);
+        diffModal.classList.remove('hidden');
+        diffModal.classList.add('flex');
+        setTimeout(() => diffInput.focus(), 50);
+      };
+
+      const closeDiffModal = () => {
+        diffModal.classList.add('hidden');
+        diffModal.classList.remove('flex');
+      };
+
+      const upsertAuditedItem = (item) => {
+        if (!item) return;
+        state.auditedItemsByProductId.set(Number(item.producto_id), item);
+        refreshSummary();
+        renderGrid();
+        renderPanelRows();
+      };
+
+      const saveAuditItem = async (status, quantityDifference) => {
+        const product = state.productsById.get(Number(state.selectedProductId));
+        if (!product) return;
+
+        const payload = await fetchJson('<%= audit_item_inventarios_path %>', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            producto_id: product.id,
+            status: status,
+            quantity_difference: quantityDifference,
+            stock_sistema_momento: product.available_total,
+          }),
+        });
+
+        upsertAuditedItem(payload.item);
+        state.audit = payload.audit || state.audit;
+      };
+
+      const removeAuditItem = async (productId) => {
+        if (!state.audit) return;
+
+        try {
+          await fetchJson('<%= remove_audit_item_inventarios_path %>', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ producto_id: productId }),
+          });
+
+          state.auditedItemsByProductId.delete(Number(productId));
+          refreshSummary();
+          renderGrid();
+          renderPanelRows();
+        } catch (error) {
+          if (window.Swal?.fire) {
+            window.Swal.fire({ icon: 'error', title: 'No se pudo revertir', text: error.message });
+          }
+        }
+      };
+
+      const startAudit = async () => {
+        try {
+          const payload = await fetchJson('<%= start_audit_inventarios_path %>', {
+            method: 'POST',
+          });
+
+          state.audit = payload.audit || null;
+          state.auditedItemsByProductId.clear();
+          (Array.isArray(payload.items) ? payload.items : []).forEach((item) => {
+            state.auditedItemsByProductId.set(Number(item.producto_id), item);
+          });
+
+          refreshSummary();
+          renderGrid();
+          renderPanelRows();
+
+          if (window.Swal?.fire) {
+            window.Swal.fire({
+              icon: 'success',
+              title: 'Sesion lista',
+              text: 'La auditoria se activo correctamente.',
+              timer: 1400,
+              showConfirmButton: false,
+            });
+          }
+        } catch (error) {
+          if (window.Swal?.fire) {
+            window.Swal.fire({ icon: 'error', title: 'No se pudo iniciar', text: error.message });
+          }
+        }
+      };
+
+      const finalizeAudit = async () => {
+        if (!state.audit) return;
+
+        try {
+          const payload = await fetchJson('<%= finalize_audit_inventarios_path %>', {
+            method: 'PATCH',
+          });
+
+          state.audit = null;
+          state.auditedItemsByProductId.clear();
+          refreshSummary();
+          renderGrid();
+          renderPanelRows();
+
+          if (window.Swal?.fire) {
+            window.Swal.fire({
+              icon: 'success',
+              title: 'Auditoria finalizada',
+              text: 'Se cerro la sesion al 100% de productos auditados.',
+            });
+          }
+
+          if (payload?.audit?.id) {
+            await refreshCatalog(true, 1);
+          }
+        } catch (error) {
+          if (window.Swal?.fire) {
+            window.Swal.fire({ icon: 'warning', title: 'No se puede finalizar', text: error.message });
+          }
+        }
+      };
+
+      const pollSnapshot = async () => {
+        const ids = state.orderedIds.join(',');
+        if (!ids) return;
+
+        try {
+          const payload = await fetchJson(`<%= products_snapshot_inventarios_path %>?ids=${encodeURIComponent(ids)}`);
+          const incoming = Array.isArray(payload.products) ? payload.products : [];
+
+          incoming.forEach((product) => {
+            const current = state.productsById.get(Number(product.id));
+            if (!current) return;
+            current.available_total = Number(product.available_total || 0);
+            current.variations = Array.isArray(product.variations) ? product.variations : current.variations;
+            state.productsById.set(current.id, current);
+          });
+
+          renderGrid();
+        } catch (_error) {
+        }
+      };
+
+      const pollCurrentAudit = async () => {
+        try {
+          const payload = await fetchJson('<%= current_audit_inventarios_path %>');
+          state.audit = payload.audit || null;
+          state.auditedItemsByProductId.clear();
+          (Array.isArray(payload.items) ? payload.items : []).forEach((item) => {
+            state.auditedItemsByProductId.set(Number(item.producto_id), item);
+          });
+          refreshSummary();
+          renderGrid();
+          renderPanelRows();
+        } catch (_error) {
+        }
+      };
+
+      const searchDebounced = (() => {
+        let timeout = null;
+        return () => {
+          clearTimeout(timeout);
+          timeout = setTimeout(() => {
+            refreshCatalog(true, 1);
+          }, 320);
+        };
+      })();
+
+      searchInput.addEventListener('input', () => {
+        state.searchQuery = searchInput.value || '';
+        searchClear.classList.toggle('hidden', !state.searchQuery.trim());
+        searchDebounced();
+      });
+
+      searchClear.addEventListener('click', () => {
+        searchInput.value = '';
+        state.searchQuery = '';
+        searchClear.classList.add('hidden');
+        refreshCatalog(true, 1);
+      });
+
+      categoryButtons().forEach((button) => {
+        button.addEventListener('click', () => {
+          setActiveCategory(button.getAttribute('data-inventory-category') || '');
+          refreshCatalog(true, 1);
+        });
+      });
+
+      tabButtons().forEach((button) => {
+        button.addEventListener('click', () => setActiveTab(button.getAttribute('data-inventory-tab') || 'pending'));
+      });
+
+      panelToggle.addEventListener('click', () => {
+        renderPanelRows();
+        openPanel();
+      });
+      panelClose.addEventListener('click', closePanel);
+      panelBackdrop.addEventListener('click', closePanel);
+      panelSearch.addEventListener('input', renderPanelRows);
+
+      startAuditButton.addEventListener('click', startAudit);
+      finalizeButton.addEventListener('click', finalizeAudit);
+
+      statusClose.addEventListener('click', closeStatusModal);
+      statusModal.addEventListener('click', (event) => {
+        if (event.target === statusModal) closeStatusModal();
+      });
+
+      statusChoices().forEach((button) => {
+        button.addEventListener('click', async () => {
+          const choice = button.getAttribute('data-inventory-status-choice');
+          if (!choice) return;
+
+          if (choice === 'exacto') {
+            try {
+              await saveAuditItem('exacto', 0);
+              closeStatusModal();
+            } catch (error) {
+              if (window.Swal?.fire) window.Swal.fire({ icon: 'error', title: 'No se pudo guardar', text: error.message });
+            }
+            return;
+          }
+
+          closeStatusModal();
+          openDiffModal(choice);
+        });
+      });
+
+      diffClose.addEventListener('click', closeDiffModal);
+      diffModal.addEventListener('click', (event) => {
+        if (event.target === diffModal) closeDiffModal();
+      });
+
+      diffSave.addEventListener('click', async () => {
+        const parsed = window.MoneyInputMask?.parseValue
+          ? Number(window.MoneyInputMask.parseValue(diffInput) || 0)
+          : Number((diffInput.value || '0').replace(',', '.'));
+
+        if (!(parsed > 0)) {
+          if (window.Swal?.fire) window.Swal.fire({ icon: 'warning', title: 'Cantidad invalida', text: 'Indica una cantidad mayor a cero.' });
+          return;
+        }
+
+        try {
+          await saveAuditItem(state.pendingStatusChoice, parsed);
+          closeDiffModal();
+        } catch (error) {
+          if (window.Swal?.fire) window.Swal.fire({ icon: 'error', title: 'No se pudo guardar', text: error.message });
+        }
+      });
+
+      const intersectionObserver = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) loadNextPage();
+        });
+      }, { rootMargin: '240px 0px 240px 0px' });
+      intersectionObserver.observe(infiniteSentinel);
+
+      setActiveCategory('');
+      setActiveTab('pending');
+      refreshSummary();
+      renderGrid();
+      renderPanelRows();
+      updateSentinelVisibility();
+
+      if (window.MoneyInputMask?.init) window.MoneyInputMask.init(diffModal);
+      if (window.lucide?.createIcons) window.lucide.createIcons();
+
+      const snapshotInterval = window.setInterval(pollSnapshot, 12000);
+      const auditInterval = window.setInterval(pollCurrentAudit, 16000);
+
+      document.addEventListener('turbo:before-cache', () => {
+        window.clearInterval(snapshotInterval);
+        window.clearInterval(auditInterval);
+      }, { once: true });
+    };
+
+    document.addEventListener('turbo:load', initInventario);
+    document.addEventListener('DOMContentLoaded', initInventario);
+  })();
+</script>

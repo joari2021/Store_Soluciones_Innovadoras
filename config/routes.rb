@@ -165,6 +165,17 @@ Rails.application.routes.draw do
       post :presupuesto, path: "presupuesto"
     end
   end
+  resources :inventarios, path: "inventario", only: %i[index] do
+    collection do
+      get :catalog_products
+      get :products_snapshot
+      post :start_audit
+      get :current_audit
+      post :audit_item
+      delete :remove_audit_item
+      patch :finalize_audit
+    end
+  end
   resources :cambio_efectivos, path: "cambios-efectivo", only: %i[create destroy] do
     collection do
       post :validate

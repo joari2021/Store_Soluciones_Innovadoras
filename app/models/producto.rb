@@ -15,6 +15,7 @@ class Producto < ApplicationRecord
   has_many :venta_items, dependent: :nullify
   has_many :ventas, through: :venta_items
   has_many :service_product_expenses, dependent: :nullify
+  has_many :inventory_audit_items, dependent: :nullify
   has_many :pack_unwraps_as_pack,
            class_name: 'PackUnwrap',
            foreign_key: :pack_producto_id,
