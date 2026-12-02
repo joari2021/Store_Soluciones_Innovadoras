@@ -327,10 +327,13 @@ class InventariosController < ApplicationController
   end
 
   def serialize_audit_item(item)
+    display_name = item.producto&.display_name_with_presentation.to_s
+    fallback_name = item.producto&.descripcion.to_s
+
     {
       id: item.id,
       producto_id: item.producto_id,
-      product_name: item.producto&.descripcion.to_s,
+      product_name: display_name.presence || fallback_name,
       status: item.status,
       quantity_difference: item.quantity_difference.to_d.to_f,
       stock_sistema_momento: item.stock_sistema_momento.to_d.to_f,
