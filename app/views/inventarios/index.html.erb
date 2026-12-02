@@ -137,6 +137,10 @@
         </div>
       </div>
       <div class="border-t border-slate-100 bg-white px-4 pt-4 pb-24 md:pb-4">
+        <button id="inventario-mark-all-exact" type="button" class="mb-2 inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm font-semibold text-sky-700 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-50" disabled>
+          <i data-lucide="list-checks" class="h-4 w-4"></i>
+          Marcar pendientes como exactos
+        </button>
         <button id="inventario-finalize-audit" type="button" class="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50" disabled>
           <i data-lucide="check-circle-2" class="h-4 w-4"></i>
           Finalizar auditoria
@@ -248,6 +252,7 @@
       const panelSearch = document.getElementById('inventario-panel-search');
       const auditedTableBody = document.getElementById('inventario-audited-table-body');
       const auditedEmpty = document.getElementById('inventario-audited-empty');
+      const markAllExactButton = document.getElementById('inventario-mark-all-exact');
       const finalizeButton = document.getElementById('inventario-finalize-audit');
 
       const statusModal = document.getElementById('inventario-status-modal');
@@ -262,7 +267,7 @@
       const diffClose = document.getElementById('inventario-diff-close');
       const diffSave = document.getElementById('inventario-diff-save');
 
-      if (!productsGrid || !searchInput || !startAuditButton || !panelToggle || !statusModal || !diffModal || !diffInput) return;
+      if (!productsGrid || !searchInput || !startAuditButton || !panelToggle || !statusModal || !diffModal || !diffInput || !markAllExactButton) return;
 
       const formatNumber = (value, fractionDigits = 2) => {
         const numeric = Number(value || 0);
@@ -426,6 +431,7 @@
           startAuditButton.classList.remove('border-sky-200', 'bg-sky-50', 'text-sky-700');
         }
 
+        markAllExactButton.disabled = !state.audit;
         finalizeButton.disabled = !state.audit || pending > 0 || total === 0;
 
         if (window.lucide?.createIcons) window.lucide.createIcons();
@@ -736,6 +742,55 @@
         }
       };
 
+      const markAllPendingAsExact = async () => {
+        if (!state.audit) return;
+
+        const confirmed = await window.Swal?.fire({
+          icon: 'warning',
+          title: 'Marcar pendientes como exactos',
+          text: 'Se auditaran todos los productos pendientes como exactos y no se registraran diferencias. Esta accion no se puede deshacer de forma masiva.',
+          showCancelButton: true,
+          confirmButtonText: 'Si, marcar todo',
+          cancelButtonText: 'Cancelar',
+          confirmButtonColor: '#0ea5e9',
+          cancelButtonColor: '#64748b',
+          heightAuto: false,
+        });
+
+        if (!confirmed?.isConfirmed) return;
+
+        try {
+          const payload = await submitCsrfForm('<%= mark_all_pending_exact_inventarios_path %>', 'POST');
+          state.audit = payload.audit || state.audit;
+          state.auditedItemsByProductId.clear();
+          (Array.isArray(payload.items) ? payload.items : []).forEach((item) => {
+            state.auditedItemsByProductId.set(Number(item.producto_id), item);
+          });
+
+          refreshSummary();
+          renderGrid();
+          renderPanelRows();
+
+          if (window.Swal?.fire) {
+            window.Swal.fire({
+              icon: 'success',
+              title: 'Pendientes auditados',
+              text: `Se marcaron ${Number(payload.audited_now || 0)} producto(s) como exactos.`,
+              heightAuto: false,
+            });
+          }
+        } catch (error) {
+          if (window.Swal?.fire) {
+            window.Swal.fire({
+              icon: 'error',
+              title: 'No se pudo completar',
+              text: error.message || 'No se pudieron marcar los productos pendientes como exactos.',
+              heightAuto: false,
+            });
+          }
+        }
+      };
+
       const pollSnapshot = async () => {
         const ids = state.orderedIds.join(',');
         if (!ids) return;
@@ -815,6 +870,7 @@
       panelSearch.addEventListener('input', renderPanelRows);
 
       startAuditButton.addEventListener('click', startAudit);
+      markAllExactButton.addEventListener('click', markAllPendingAsExact);
       finalizeButton.addEventListener('click', finalizeAudit);
 
       statusClose.addEventListener('click', closeStatusModal);

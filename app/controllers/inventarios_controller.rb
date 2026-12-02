@@ -3,7 +3,7 @@ class InventariosController < ApplicationController
 
   before_action :require_business
   before_action :require_admin
-  before_action :set_active_audit, only: %i[current_audit audit_item remove_audit_item finalize_audit]
+  before_action :set_active_audit, only: %i[current_audit audit_item mark_all_pending_exact remove_audit_item finalize_audit]
 
   def index
     products_scope = filtered_inventory_products_scope(query: nil, category_name: nil)
@@ -120,6 +120,49 @@ class InventariosController < ApplicationController
   rescue StandardError => e
     Rails.logger.error("[Inventario] Error audit_item: #{e.class} - #{e.message}")
     render json: { error: 'Ocurrio un error al guardar la auditoria.' }, status: :internal_server_error
+  end
+
+  def mark_all_pending_exact
+    return render_no_active_audit if @active_audit.blank?
+
+    pending_ids = inventory_product_ids_scope
+      .where.not(id: @active_audit.inventory_audit_items.select(:producto_id))
+      .pluck(:id)
+
+    if pending_ids.empty?
+      return render json: {
+        success: true,
+        audited_now: 0,
+        audit: serialize_audit(@active_audit.reload),
+        items: build_audit_items_payload(@active_audit.reload),
+      }
+    end
+
+    products = inventory_products_scope.where(id: pending_ids)
+
+    InventoryAuditItem.transaction do
+      products.find_each do |producto|
+        @active_audit.inventory_audit_items.create!(
+          producto_id: producto.id,
+          status: :exacto,
+          quantity_difference: 0,
+          stock_sistema_momento: producto.total_quantity.to_d.round(4),
+          audited_at: Time.current,
+        )
+      end
+    end
+
+    render json: {
+      success: true,
+      audited_now: pending_ids.size,
+      audit: serialize_audit(@active_audit.reload),
+      items: build_audit_items_payload(@active_audit.reload),
+    }
+  rescue ActiveRecord::RecordInvalid => e
+    render json: { error: e.record.errors.full_messages.to_sentence }, status: :unprocessable_entity
+  rescue StandardError => e
+    Rails.logger.error("[Inventario] Error mark_all_pending_exact: #{e.class} - #{e.message}")
+    render json: { error: 'No se pudieron marcar los productos pendientes como exactos.' }, status: :internal_server_error
   end
 
   def remove_audit_item

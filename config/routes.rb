@@ -172,6 +172,7 @@ Rails.application.routes.draw do
       post :start_audit
       get :current_audit
       post :audit_item
+      post :mark_all_pending_exact
       delete :remove_audit_item
       patch :finalize_audit
     end
