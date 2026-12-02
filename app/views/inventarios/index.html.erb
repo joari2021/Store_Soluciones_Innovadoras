@@ -71,7 +71,7 @@
           <button type="button" id="inventario-tab-audited" data-inventory-tab="audited" class="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600">Auditados</button>
         </div>
       </div>
-      <div id="inventario-product-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5"></div>
+      <div id="inventario-product-grid" class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5"></div>
       <div id="inventario-products-no-results" class="hidden rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 p-5 text-center">
         <p class="text-sm font-semibold text-slate-700">No hay productos para este filtro.</p>
         <p class="mt-1 text-xs text-slate-500">Prueba con otra combinacion o cambia de tab.</p>
@@ -136,7 +136,7 @@
           <p id="inventario-audited-empty" class="px-4 py-6 text-center text-xs text-slate-500">Aun no hay productos auditados.</p>
         </div>
       </div>
-      <div class="border-t border-slate-100 bg-white px-4 py-4">
+      <div class="border-t border-slate-100 bg-white px-4 pt-4 pb-24 md:pb-4">
         <button id="inventario-finalize-audit" type="button" class="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50" disabled>
           <i data-lucide="check-circle-2" class="h-4 w-4"></i>
           Finalizar auditoria
