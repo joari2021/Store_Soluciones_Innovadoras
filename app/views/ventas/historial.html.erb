@@ -333,6 +333,16 @@
                       <path d="M9 3a1 1 0 0 0-1 1v1H5a1 1 0 1 0 0 2h.636l.89 12.46A2 2 0 0 0 8.52 21h6.96a2 2 0 0 0 1.994-1.54L18.364 7H19a1 1 0 1 0 0-2h-3V4a1 1 0 0 0-1-1H9Zm2 2h2v1h-2V5Zm-2.37 2h6.74l-.86 12.04a.5.5 0 0 1-.498.46H9.988a.5.5 0 0 1-.498-.46L8.63 7Z" />
                     </svg>
                   <% end %>
+                <% elsif !current_user_admin? %>
+                  <button type="button"
+                          class="inline-flex cursor-pointer items-center justify-center rounded-2xl bg-rose-50 p-2.5 text-rose-400 ring-1 ring-rose-100 transition-colors hover:bg-rose-100"
+                          title="Eliminar"
+                          aria-label="Eliminar"
+                          data-sale-delete-restricted="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5">
+                      <path d="M9 3a1 1 0 0 0-1 1v1H5a1 1 0 1 0 0 2h.636l.89 12.46A2 2 0 0 0 8.52 21h6.96a2 2 0 0 0 1.994-1.54L18.364 7H19a1 1 0 1 0 0-2h-3V4a1 1 0 0 0-1-1H9Zm2 2h2v1h-2V5Zm-2.37 2h6.74l-.86 12.04a.5.5 0 0 1-.498.46H9.988a.5.5 0 0 1-.498-.46L8.63 7Z" />
+                    </svg>
+                  </button>
                 <% else %>
                   <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-400 ring-1 ring-slate-200">ND</span>
                 <% end %>
@@ -439,6 +449,16 @@
                         <path d="M9 3a1 1 0 0 0-1 1v1H5a1 1 0 1 0 0 2h.636l.89 12.46A2 2 0 0 0 8.52 21h6.96a2 2 0 0 0 1.994-1.54L18.364 7H19a1 1 0 1 0 0-2h-3V4a1 1 0 0 0-1-1H9Zm2 2h2v1h-2V5Zm-2.37 2h6.74l-.86 12.04a.5.5 0 0 1-.498.46H9.988a.5.5 0 0 1-.498-.46L8.63 7Z" />
                       </svg>
                     <% end %>
+                  <% elsif !current_user_admin? %>
+                    <button type="button"
+                            class="inline-flex cursor-pointer items-center justify-center rounded-2xl bg-rose-50 p-2.5 text-rose-400 ring-1 ring-rose-100 transition-colors hover:bg-rose-100"
+                            title="Eliminar"
+                            aria-label="Eliminar"
+                            data-sale-delete-restricted="true">
+                      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="h-5 w-5">
+                        <path d="M9 3a1 1 0 0 0-1 1v1H5a1 1 0 1 0 0 2h.636l.89 12.46A2 2 0 0 0 8.52 21h6.96a2 2 0 0 0 1.994-1.54L18.364 7H19a1 1 0 1 0 0-2h-3V4a1 1 0 0 0-1-1H9Zm2 2h2v1h-2V5Zm-2.37 2h6.74l-.86 12.04a.5.5 0 0 1-.498.46H9.988a.5.5 0 0 1-.498-.46L8.63 7Z" />
+                      </svg>
+                    </button>
                   <% else %>
                     <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-400 ring-1 ring-slate-200">ND</span>
                   <% end %>

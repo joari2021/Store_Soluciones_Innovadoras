@@ -106,6 +106,12 @@
                       data: { turbo_method: :delete, swal_delete: 'venta', turbo_frame: '_top' } do %>
             Eliminar venta
           <% end %>
+        <% elsif !current_user_admin? %>
+          <button type="button"
+                  class="inline-flex cursor-pointer items-center justify-center rounded-2xl bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-500 shadow-sm ring-1 ring-rose-100 transition-colors hover:bg-rose-100"
+                  data-sale-delete-restricted="true">
+            Eliminar venta
+          </button>
         <% end %>
       </div>
     </div>

@@ -866,6 +866,22 @@ document.addEventListener(
 );
 
 document.addEventListener("click", (event) => {
+  const restrictedDeleteButton = event.target.closest(
+    "[data-sale-delete-restricted='true']",
+  );
+  if (restrictedDeleteButton) {
+    event.preventDefault();
+    window.Swal?.fire({
+      icon: "warning",
+      title: "Eliminacion restringida",
+      text: "Para la eliminacion de la venta, comuniquese con el administrador.",
+      confirmButtonText: "Entendido",
+      confirmButtonColor: "#0284c7",
+      heightAuto: false,
+    });
+    return;
+  }
+
   const target = event.target.closest("[data-banner-select-print]");
   if (!target) return;
   event.preventDefault();

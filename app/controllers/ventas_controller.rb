@@ -772,21 +772,9 @@ class VentasController < ApplicationController
   end
 
   def sale_deletable_by_current_user?(sale)
-    return true if current_user_admin?
-
     return false if sale.blank?
 
-    if customer_sales_mode?
-      return false unless sale.user_id == Current.user&.id
-      return false unless sale.status == "order_pending_approval"
-
-      in_payments = sale.venta_payments.select { |payment| payment.payment_kind == "in" }
-      return in_payments.sum { |payment| payment.amount_original.to_d } <= 0.to_d
-    end
-
-    return false unless sale.cash_shift&.open?
-
-    sale.user_id == Current.user&.id
+    current_user_admin?
   end
 
   def checkout_discount_payload_for_sale(sale)
@@ -2081,7 +2069,7 @@ class VentasController < ApplicationController
     return if sale_deletable_by_current_user?(@venta)
 
     redirect_to historial_ventas_path,
-                alert: "Solo puedes eliminar ventas de turnos abiertos facturadas por ti."
+                alert: "Para la eliminacion de la venta, comuniquese con el administrador."
   end
 
   def destroy_draft_record!(draft)
