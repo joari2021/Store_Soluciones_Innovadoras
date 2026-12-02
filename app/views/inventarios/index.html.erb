@@ -496,9 +496,11 @@
 
       const fetchJson = async (url, options = {}) => {
         const response = await fetch(url, {
+          credentials: 'same-origin',
           headers: {
             'Accept': 'application/json',
             'X-CSRF-Token': csrfToken,
+            'X-Requested-With': 'XMLHttpRequest',
             ...(options.headers || {}),
           },
           ...options,
@@ -526,6 +528,24 @@
           throw new Error(message);
         }
         return payload;
+      };
+
+      const submitCsrfForm = async (url, method, data = {}) => {
+        const body = new URLSearchParams();
+        body.set('authenticity_token', csrfToken || '');
+
+        Object.entries(data).forEach(([key, value]) => {
+          if (value === undefined || value === null) return;
+          body.set(key, String(value));
+        });
+
+        return fetchJson(url, {
+          method,
+          headers: {
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          },
+          body: body.toString(),
+        });
       };
 
       const buildCatalogUrl = (page) => {
@@ -626,15 +646,11 @@
         const product = state.productsById.get(Number(state.selectedProductId));
         if (!product) return;
 
-        const payload = await fetchJson('<%= audit_item_inventarios_path %>', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            producto_id: product.id,
-            status: status,
-            quantity_difference: quantityDifference,
-            stock_sistema_momento: product.available_total,
-          }),
+        const payload = await submitCsrfForm('<%= audit_item_inventarios_path %>', 'POST', {
+          producto_id: product.id,
+          status: status,
+          quantity_difference: quantityDifference,
+          stock_sistema_momento: product.available_total,
         });
 
         upsertAuditedItem(payload.item);
@@ -645,10 +661,8 @@
         if (!state.audit) return;
 
         try {
-          await fetchJson('<%= remove_audit_item_inventarios_path %>', {
-            method: 'DELETE',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ producto_id: productId }),
+          await submitCsrfForm('<%= remove_audit_item_inventarios_path %>', 'DELETE', {
+            producto_id: productId,
           });
 
           state.auditedItemsByProductId.delete(Number(productId));
@@ -664,9 +678,7 @@
 
       const startAudit = async () => {
         try {
-          const payload = await fetchJson('<%= start_audit_inventarios_path %>', {
-            method: 'POST',
-          });
+          const payload = await submitCsrfForm('<%= start_audit_inventarios_path %>', 'POST');
 
           state.audit = payload.audit || null;
           state.auditedItemsByProductId.clear();
@@ -698,9 +710,7 @@
         if (!state.audit) return;
 
         try {
-          const payload = await fetchJson('<%= finalize_audit_inventarios_path %>', {
-            method: 'PATCH',
-          });
+          const payload = await submitCsrfForm('<%= finalize_audit_inventarios_path %>', 'PATCH');
 
           state.audit = null;
           state.auditedItemsByProductId.clear();

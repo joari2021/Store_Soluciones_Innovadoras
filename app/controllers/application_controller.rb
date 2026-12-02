@@ -3,6 +3,8 @@ class ApplicationController < ActionController::Base
   include Authorization
   include Pagy::Backend
 
+  rescue_from ActionController::InvalidAuthenticityToken, with: :handle_invalid_authenticity_token
+
   before_action :set_tasas
   before_action :set_business_context
   before_action :set_active_cashier_context
@@ -10,6 +12,14 @@ class ApplicationController < ActionController::Base
   before_action :set_header_recarga_summary
 
   private
+
+  def handle_invalid_authenticity_token
+    respond_to do |format|
+      format.json { render json: { error: 'Tu sesion expiro. Recarga la pagina e intenta nuevamente.' }, status: :unprocessable_entity }
+      format.html { redirect_to login_path, alert: 'Tu sesion expiro. Inicia sesion nuevamente.' }
+      format.any { head :unprocessable_entity }
+    end
+  end
 
   def set_tasas
     return unless request.format.html? || request.format.turbo_stream?
