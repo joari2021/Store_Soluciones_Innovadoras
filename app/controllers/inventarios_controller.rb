@@ -14,6 +14,7 @@ class InventariosController < ApplicationController
     @products_next_page = next_page_for(total_count: @products_total_count, page: 1, items: INVENTORY_ITEMS_PER_PAGE)
 
     @product_categories = inventory_products_scope
+                .except(:includes, :order)
                           .joins(:categoria)
                           .group('categorias.nombre')
                           .count

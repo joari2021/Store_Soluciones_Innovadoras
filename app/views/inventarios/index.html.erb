@@ -15,7 +15,6 @@
     catalog_count: @inventory_catalog_count,
   }.to_json) %>
 </script>
-
 <section id="tab-inventario" class="fade-in">
   <div class="space-y-6 h-full pb-24">
     <div class="rounded-3xl border border-slate-200 bg-white/95 p-4 shadow-sm sm:p-5">
@@ -53,7 +52,6 @@
         </div>
       </div>
     </div>
-
     <div class="space-y-4 rounded-3xl border border-slate-200 bg-white/95 p-4 shadow-sm sm:p-5">
       <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div id="inventario-category-filters" class="flex flex-wrap gap-2">
@@ -73,14 +71,11 @@
           <button type="button" id="inventario-tab-audited" data-inventory-tab="audited" class="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600">Auditados</button>
         </div>
       </div>
-
       <div id="inventario-product-grid" class="grid grid-cols-2 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5"></div>
-
       <div id="inventario-products-no-results" class="hidden rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 p-5 text-center">
         <p class="text-sm font-semibold text-slate-700">No hay productos para este filtro.</p>
         <p class="mt-1 text-xs text-slate-500">Prueba con otra combinacion o cambia de tab.</p>
       </div>
-
       <div id="inventario-products-infinite-sentinel" class="mt-4 flex justify-center <%= @products_next_page.present? ? '' : 'hidden' %>">
         <div class="inline-flex items-center gap-2 rounded-2xl border border-sky-200 bg-sky-50 px-4 py-2 text-sm font-semibold text-sky-700 shadow-sm">
           <span class="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-sky-400"></span>
@@ -88,14 +83,12 @@
         </div>
       </div>
     </div>
-
     <button id="inventario-panel-toggle" type="button" class="fixed bottom-6 right-6 z-40 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-white shadow-2xl shadow-slate-300 transition-all hover:-translate-y-0.5 hover:bg-slate-800">
       <i data-lucide="clipboard-list" class="h-5 w-5"></i>
       <span id="inventario-panel-count" class="absolute -top-2 -right-2 hidden min-w-[1.7rem] items-center justify-center rounded-full bg-rose-500 px-1.5 py-0.5 text-[11px] font-bold text-white shadow">0</span>
     </button>
   </div>
 </section>
-
 <div id="inventario-panel-modal" class="fixed inset-0 z-50 pointer-events-none" aria-hidden="true">
   <div id="inventario-panel-backdrop" class="absolute inset-0 bg-slate-900/40 opacity-0 transition-opacity duration-300"></div>
   <div id="inventario-panel" class="absolute right-0 top-0 h-full w-full max-w-xl translate-x-full transform transition-transform duration-300 ease-out">
@@ -114,18 +107,15 @@
           <i data-lucide="x" class="h-4 w-4"></i>
         </button>
       </div>
-
       <div class="app-thin-scrollbar flex-1 overflow-y-auto p-4 sm:p-5">
         <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-sky-900 to-cyan-700 p-5 text-white shadow-lg shadow-sky-200/40">
           <p class="text-xs font-semibold uppercase tracking-[0.24em] text-sky-100/80">Progreso</p>
           <h2 class="mt-2 text-xl font-bold">Auditoria en curso</h2>
           <p class="mt-1 text-sm text-sky-100/80">Finaliza solo cuando todo el catalogo activo este auditado.</p>
         </div>
-
         <div class="mt-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
           <input id="inventario-panel-search" type="text" placeholder="Buscar auditado" class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-sm text-slate-700 focus:border-sky-500 focus:bg-white focus:ring-sky-500">
         </div>
-
         <div class="mt-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div class="max-h-[52vh] overflow-auto app-thin-scrollbar">
             <table class="min-w-full text-xs">
@@ -143,7 +133,6 @@
           <p id="inventario-audited-empty" class="px-4 py-6 text-center text-xs text-slate-500">Aun no hay productos auditados.</p>
         </div>
       </div>
-
       <div class="border-t border-slate-100 bg-white px-4 py-4">
         <button id="inventario-finalize-audit" type="button" class="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 shadow-sm transition-all hover:-translate-y-0.5 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50" disabled>
           <i data-lucide="check-circle-2" class="h-4 w-4"></i>
@@ -153,7 +142,6 @@
     </div>
   </div>
 </div>
-
 <div id="inventario-status-modal" class="fixed inset-0 z-[70] hidden items-center justify-center bg-slate-900/55 p-4">
   <div class="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl">
     <div class="flex items-start justify-between gap-3">
@@ -173,7 +161,6 @@
     </div>
   </div>
 </div>
-
 <div id="inventario-diff-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-900/55 p-4">
   <div class="w-full max-w-sm rounded-3xl border border-slate-200 bg-white p-5 shadow-2xl">
     <div class="flex items-start justify-between gap-3">
@@ -195,7 +182,6 @@
     </button>
   </div>
 </div>
-
 <script>
   (() => {
     const rootId = 'tab-inventario';
