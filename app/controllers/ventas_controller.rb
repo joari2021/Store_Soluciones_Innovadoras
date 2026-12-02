@@ -3381,6 +3381,7 @@ class VentasController < ApplicationController
       base_currency: venta.base_currency,
       total_usd: venta.total_usd.to_d.to_f,
       total_bs: venta.total_bs.to_d.to_f,
+      created_at: venta.created_at&.iso8601,
       updated_at: venta.updated_at&.iso8601,
       visibility: draft_visibility(venta),
       checkout_status: draft_checkout_status(venta),

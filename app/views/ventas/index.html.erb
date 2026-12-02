@@ -4419,7 +4419,7 @@
 
       const escapeCssUrl = (value) => encodeURI(String(value || '').trim());
 
-      const formatDraftUpdatedAt = (isoValue) => {
+      const formatDraftCreatedAt = (isoValue) => {
         if (!isoValue) return '';
         const date = new Date(isoValue);
         if (Number.isNaN(date.getTime())) return '';
@@ -4860,10 +4860,10 @@
             const isReady = checkoutStatus === 'ready';
             const clientName = String(draft.client_name || 'Cliente general');
             const itemsCount = Number(draft.items_count || 0);
-            const updatedAt = formatDraftUpdatedAt(draft.updated_at);
+            const createdAt = formatDraftCreatedAt(draft.created_at || draft.updated_at);
             const createdBy = String(draft.created_by_name || '').trim() || 'Sin usuario';
-            const createdLabel = updatedAt
-              ? `Orden Creada por <span class="text-[12px] font-bold">${escapeHtml(createdBy)}</span> ${escapeHtml(updatedAt)}`
+            const createdLabel = createdAt
+              ? `Orden Creada por <span class="text-[12px] font-bold">${escapeHtml(createdBy)}</span> ${escapeHtml(createdAt)}`
               : `Orden Creada por <span class="text-[12px] font-bold">${escapeHtml(createdBy)}</span>`;
             const activeBadge = isActive
               ? '<span class="inline-flex rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">Activo</span>'
@@ -4885,7 +4885,7 @@
                 <span class="inline-flex min-w-[1.2rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold ${countBadgeClass}">${itemsCount}</span>
                 ${checkoutBadge}
                 ${activeBadge}
-                ${updatedAt ? `<span class="text-[10px] font-medium ${dateTextClass}">${createdLabel}</span>` : ''}
+                ${createdAt ? `<span class="text-[10px] font-medium ${dateTextClass}">${createdLabel}</span>` : ''}
               </button>
             `;
           })
