@@ -1427,6 +1427,25 @@
         return isKgPresentation(product) ? roundTo(capped, 3) : Math.trunc(capped);
       };
       const displayProductName = (product) => String(product?.display_name || product?.name || 'Producto').trim();
+      const buildProductSnapshotName = (product, variation) => {
+        const baseProductName = String(product?.description || product?.name || 'Producto').trim();
+        const variationLabel = String(variation?.description || variation?.name || '').trim();
+        const normalizedVariation = variationLabel.toLowerCase();
+        const hasRelevantVariation = variationLabel && normalizedVariation !== 'unica';
+
+        const baseWithVariation = hasRelevantVariation
+          ? `${baseProductName} (${variationLabel})`.trim()
+          : baseProductName;
+
+        const presentation = String(product?.presentation || '').trim().toLowerCase();
+        const presentationSuffix = String(product?.presentation_suffix || '').trim();
+
+        if (presentation === 'pack' && presentationSuffix) {
+          return `${baseWithVariation} ${presentationSuffix}`.trim();
+        }
+
+        return baseWithVariation;
+      };
 
       const formatMoney = (value, unit = '$') => `${unit}${formatNumber(value)}`;
       const formatMoneyBs = (value) => (bcvRate > 0 ? formatMoney(value * bcvRate, 'Bs ') : 'Bs --');
@@ -8512,9 +8531,7 @@
             totalBaseSum = roundTo(totalBaseSum + subtotalBase, 2);
 
             const variation = product?.variations?.find((v) => String(v.id) === String(item.variationId));
-            const itemName = variation
-              ? `${product.description || product.name || 'Producto'} (${variation.description || variation.name})`
-              : (product?.description || product?.name || 'Producto');
+            const itemName = buildProductSnapshotName(product, variation);
 
             return {
               item_type: 'product',

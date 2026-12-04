@@ -239,6 +239,10 @@ module ApplicationHelper
     resolved_name ||= base_name.to_s.strip.presence
     resolved_name ||= 'Producto'
 
+    # Normalize legacy snapshots so we only re-append the suffix that applies today.
+    resolved_name = resolved_name.gsub(/\s*\(unidad\)\s*\z/i, '').strip
+    resolved_name = resolved_name.gsub(/\s*\(pack\s+de\s+\d+\s+unid(?:s)?\)\s*\z/i, '').strip
+
     normalized_variation = normalized_relevant_variation_name(variation_name)
     if normalized_variation.present?
       resolved_name = "#{resolved_name} #{normalized_variation}"
@@ -247,8 +251,6 @@ module ApplicationHelper
     if product.respond_to?(:pack?) && product.pack?
       units_per_pack = product.cant_presentation.to_i
       units_per_pack = 1 if units_per_pack <= 0
-
-      resolved_name = resolved_name.gsub(/\s*\(pack\s+de\s+\d+\s+unid(?:s)?\)\s*\z/i, '').strip
       resolved_name = "#{resolved_name} (pack de #{units_per_pack} unids)"
     end
 

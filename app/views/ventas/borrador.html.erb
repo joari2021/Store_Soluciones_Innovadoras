@@ -62,7 +62,11 @@
           <% draft_items.each do |item| %>
             <tr class="transition-all duration-150 hover:bg-slate-50/70">
               <td class="px-6 py-4">
-                <p class="font-semibold text-slate-800"><%= item.product_name.presence || item.producto&.descripcion || 'Item' %></p>
+                <p class="font-semibold text-slate-800"><%= format_sale_line_item_name(
+                  product: item.producto,
+                  base_name: item.product_name.presence || item.producto&.descripcion || 'Item',
+                  variation_name: nil,
+                ) %></p>
               </td>
               <td class="px-6 py-4 text-slate-600"><%= item.variation_name.presence || item.product_variation&.description || '-' %></td>
               <td class="px-6 py-4 text-right font-semibold text-slate-700"><%= format_sale_item_quantity(item.quantity, producto: item.producto) %></td>

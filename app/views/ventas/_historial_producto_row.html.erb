@@ -2,7 +2,11 @@
 <% product = sold_item.producto %>
 <% image_available = product&.foto&.attached? %>
 <% sold_product_name = if product.present?
-                         product.display_name_with_presentation
+                         format_sale_line_item_name(
+                           product: product,
+                           base_name: sold_item.product_name.presence || product.descripcion,
+                           variation_name: nil,
+                         )
                        else
                          sold_item.product_name.presence || 'Producto'
                        end %>

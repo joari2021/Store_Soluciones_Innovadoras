@@ -238,7 +238,16 @@
               <% item_exento = item.respond_to?(:exento) && item.exento %>
               <% service_system_label = item.variation_name.to_s.strip.presence || 'Servicio' %>
               <% default_item_name = item.product_name.presence || item.producto&.descripcion || 'Producto' %>
-              <% display_item_name = @sale_item_masked_names&.fetch(item.id, default_item_name).presence || default_item_name %>
+              <% raw_display_item_name = @sale_item_masked_names&.fetch(item.id, default_item_name).presence || default_item_name %>
+              <% display_item_name = if is_service_item
+                                       raw_display_item_name
+                                     else
+                                       format_sale_line_item_name(
+                                         product: item.producto,
+                                         base_name: raw_display_item_name,
+                                         variation_name: nil,
+                                       )
+                                     end %>
               <% discount_percent = service_item_discounts[item.id.to_s].to_d %>
               <% service_snapshot = if is_service_item
                                       service_cost_rows_by_name[default_item_name.to_s.strip.downcase]&.shift
