@@ -2237,12 +2237,12 @@ class VentasController < ApplicationController
 
     @restricted_historial_cash_shift_id_for_non_admin ||= begin
       open_shift_id = current_business.cash_shifts.open.order(opened_at: :desc).limit(1).pick(:id)
-      next open_shift_id if open_shift_id.present?
-
-      closed_shift_id = current_business.cash_shifts.closed.order(closed_at: :desc).limit(1).pick(:id)
-      next closed_shift_id if closed_shift_id.present?
-
-      current_business.cash_shifts.order(opened_at: :desc).limit(1).pick(:id)
+      if open_shift_id.present?
+        open_shift_id
+      else
+        closed_shift_id = current_business.cash_shifts.closed.order(closed_at: :desc).limit(1).pick(:id)
+        closed_shift_id.presence || current_business.cash_shifts.order(opened_at: :desc).limit(1).pick(:id)
+      end
     end
   end
 
