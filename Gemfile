@@ -96,3 +96,4 @@ gem "dockerfile-rails", ">= 1.6", :group => :development
 
 gem "tailwindcss-rails", "~> 4.2"
 gem "prawn", "~> 2.5"
+gem "pdf-reader", "~> 2.14"

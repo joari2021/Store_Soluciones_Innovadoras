@@ -1,0 +1,148 @@
+require "pdf/reader"
+
+module BankMovements
+  class PdfStatementParser
+    DATE_REGEX = /\A\d{2}\/\d{2}\/\d{4}\b/.freeze
+    AMOUNT_REGEX = /[+-]?\d{1,3}(?:\.\d{3})*,\d{2}/.freeze
+
+    ParsedResult = Struct.new(:rows, :pages_count, keyword_init: true)
+
+    def initialize(file_path)
+      @file_path = file_path
+    end
+
+    def call
+      reader = PDF::Reader.new(@file_path)
+      rows = []
+
+      reader.pages.each do |page|
+        rows.concat(parse_page(page.text.to_s))
+      end
+
+      ParsedResult.new(rows: rows, pages_count: reader.page_count.to_i)
+    end
+
+    private
+
+    def parse_page(page_text)
+      parsed_rows = []
+      current_row = nil
+
+      page_text.each_line do |raw_line|
+        line = normalize_line(raw_line)
+        next if line.blank?
+        next if ignorable_line?(line)
+
+        if line.match?(DATE_REGEX)
+          parsed_rows << current_row if current_row.present?
+          current_row = parse_main_row(line)
+        elsif current_row.present?
+          continuation = sanitize_description(line)
+          next if continuation.blank?
+
+          current_row[:description] = [current_row[:description], continuation].join(" ").squish
+        end
+      end
+
+      parsed_rows << current_row if current_row.present?
+      parsed_rows
+    end
+
+    def parse_main_row(line)
+      columns = line.split(/\s{2,}/).map { |token| token.to_s.strip }.reject(&:blank?)
+      return nil if columns.size < 6
+
+      movement_date = parse_date(columns.first)
+      return nil if movement_date.blank?
+
+      saldo_token = columns[-1]
+      haber_token = columns[-2]
+      debe_token = columns[-3]
+      reference_token = columns[-4]
+      left_columns = columns[1..-5] || []
+      description_token = left_columns.last.to_s
+
+      return nil unless saldo_token.match?(AMOUNT_REGEX)
+
+      debe_amount = parse_amount(debe_token)
+      haber_amount = parse_amount(haber_token)
+      signed_amount = signed_amount_from_columns(debe_amount, haber_amount)
+      return nil if signed_amount.zero?
+
+      description = sanitize_description(description_token)
+      return nil if description.blank?
+
+      {
+        movement_date: movement_date,
+        description: description,
+        reference: sanitize_reference(reference_token),
+        amount: signed_amount,
+      }
+    end
+
+    def normalize_line(raw_line)
+      raw_line.to_s.gsub("\u00A0", " ").strip
+    end
+
+    def ignorable_line?(line)
+      normalized = I18n.transliterate(line.to_s).downcase
+      return true if normalized.blank?
+
+      header_patterns = [
+        /\Afecha\b/,
+        /codigo\s+transaccion/,
+        /tipo\s+transaccion/,
+        /tipo\s+operacion/,
+        /\bdescripcion\b/,
+        /\breferencia\b/,
+        /\bdebe\b/,
+        /\bhaber\b/,
+        /\bsaldo\b/,
+      ]
+      return true if header_patterns.any? { |pattern| normalized.match?(pattern) }
+
+      footer_patterns = [
+        /cuenta\s+corriente/,
+        /saldo\s+anterior/,
+        /saldo\s+final/,
+        /pagina\s+\d+/,
+      ]
+      footer_patterns.any? { |pattern| normalized.match?(pattern) }
+    end
+
+    def parse_date(token)
+      Date.strptime(token.to_s.strip, "%d/%m/%Y")
+    rescue ArgumentError
+      nil
+    end
+
+    def parse_amount(token)
+      return 0.to_d if token.blank?
+
+      numeric = token.to_s.gsub(/[.\s]/, "").sub(",", ".")
+      BigDecimal(numeric)
+    rescue ArgumentError
+      0.to_d
+    end
+
+    def signed_amount_from_columns(debe_amount, haber_amount)
+      return -debe_amount if debe_amount.positive?
+      return haber_amount if haber_amount.positive?
+
+      0.to_d
+    end
+
+    def sanitize_reference(token)
+      token.to_s.gsub(/[^0-9A-Za-z\-]/, "").presence
+    end
+
+    def sanitize_description(token)
+      cleaned = token.to_s
+                     .gsub(/\ATELF\.?:?/i, "")
+                     .gsub(/\bPAGOMOVIL\w*\b/i, "")
+                     .strip
+
+      cleaned.squish
+    end
+  end
+end

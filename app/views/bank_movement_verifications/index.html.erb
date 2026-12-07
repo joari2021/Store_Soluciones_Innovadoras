@@ -1,0 +1,113 @@
+<div class="space-y-6 fade-in">
+  <div class="rounded-3xl border border-sky-100 bg-gradient-to-r from-sky-50 via-white to-cyan-50 p-5 shadow-sm md:p-6">
+    <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+      <div>
+        <span class="inline-flex items-center gap-2 rounded-full border border-sky-200 bg-white/80 px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] text-sky-700 shadow-sm backdrop-blur">
+          <i data-lucide="shield-check" class="h-3.5 w-3.5"></i>
+          Conciliacion bancaria global
+        </span>
+        <h1 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-800 md:text-4xl">Movimientos por Verificar</h1>
+        <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600 md:text-base">Esta vista es global para todos los negocios. Aqui se cargan estados de cuenta en PDF y se comparan automaticamente con los movimientos registrados en el sistema.</p>
+      </div>
+      <div class="w-full md:w-auto">
+        <% if current_user_admin? %>
+          <%= form_with url: bank_movement_verifications_path, method: :post, local: true, multipart: true, class: "inline-flex w-full flex-col gap-2 md:w-auto" do |f| %>
+            <label class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-200 transition-all hover:bg-slate-800 active:scale-95">
+              <i data-lucide="upload" class="h-4 w-4"></i>
+              Cargar movimientos bancarios (PDF)
+              <%= f.file_field :source_pdf,
+                               accept: "application/pdf",
+                               name: "bank_movement_import[source_pdf]",
+                               class: "hidden",
+                               onchange: "this.form.submit()" %>
+            </label>
+            <p class="text-[11px] text-slate-500">Se procesan todas las paginas. Encabezados y pie de pagina son ignorados automaticamente.</p>
+          <% end %>
+        <% else %>
+          <span class="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-500">
+            <i data-lucide="lock" class="h-4 w-4"></i>
+            Solo administrador puede cargar PDF
+          </span>
+        <% end %>
+      </div>
+    </div>
+  </div>
+
+  <% if @imports.blank? %>
+    <div class="rounded-3xl border border-dashed border-sky-200 bg-gradient-to-br from-white to-sky-50 p-10 text-center shadow-sm">
+      <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-sky-100 text-sky-600">
+        <i data-lucide="inbox" class="h-6 w-6"></i>
+      </div>
+      <h3 class="text-base font-semibold text-slate-700">No existen movimientos por verificar</h3>
+      <p class="mt-1 text-sm text-slate-500">Carga un PDF bancario para generar la tabla de conciliacion.</p>
+    </div>
+  <% else %>
+    <div class="space-y-5">
+      <% @imports.each do |import| %>
+        <% rows = import.bank_movement_verifications.sort_by { |row| [row.movement_date || Date.new(1970, 1, 1), row.row_index] } %>
+        <% matched_count = rows.count { |row| row.match_status == "matched" } %>
+        <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <header class="flex flex-col gap-3 border-b border-sky-100 bg-gradient-to-r from-sky-50 via-white to-cyan-50 px-5 py-4 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Archivo cargado</p>
+              <h2 class="mt-1 text-base font-bold text-slate-800"><%= import.source_filename %></h2>
+              <p class="mt-1 text-xs text-slate-500">Subido por <%= import.uploaded_by&.display_name.presence || import.uploaded_by&.username.presence || 'Usuario' %> · <%= import.created_at.strftime('%d/%m/%Y %H:%M') %> · <%= import.pages_count %> pagina(s)</p>
+            </div>
+            <div class="flex flex-wrap gap-2 text-xs font-semibold">
+              <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1 text-sky-700 ring-1 ring-sky-100"><%= rows.size %> movimientos</span>
+              <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-emerald-700 ring-1 ring-emerald-100"><%= matched_count %> conciliados</span>
+              <span class="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-amber-700 ring-1 ring-amber-100"><%= rows.size - matched_count %> por revisar</span>
+            </div>
+          </header>
+
+          <div class="overflow-x-auto">
+            <table class="min-w-full text-left text-sm text-slate-700">
+              <thead class="border-b border-sky-100 bg-sky-50/60 text-xs font-bold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th class="px-4 py-3">Fecha</th>
+                  <th class="px-4 py-3">Descripcion</th>
+                  <th class="px-4 py-3">Referencia</th>
+                  <th class="px-4 py-3 text-right">Monto</th>
+                  <th class="px-4 py-3">Estado</th>
+                  <th class="px-4 py-3">Movimiento del sistema</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <% rows.each do |row| %>
+                  <% matched_movement = row.matched_account_movement %>
+                  <% status_class = case row.match_status
+                                    when "matched" then "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200"
+                                    when "multiple_matches" then "bg-amber-100 text-amber-700 ring-1 ring-amber-200"
+                                    else "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
+                                    end %>
+                  <% amount_value = row.amount.to_d %>
+                  <% amount_class = amount_value.negative? ? 'text-rose-700' : 'text-emerald-700' %>
+                  <tr class="transition-all duration-150 hover:bg-slate-50/70">
+                    <td class="px-4 py-3 whitespace-nowrap font-semibold text-slate-700"><%= row.movement_date.strftime('%d/%m/%Y') %></td>
+                    <td class="px-4 py-3 min-w-[22rem] text-slate-700"><%= row.description %></td>
+                    <td class="px-4 py-3 whitespace-nowrap text-slate-600"><%= row.reference.presence || '-' %></td>
+                    <td class="px-4 py-3 whitespace-nowrap text-right font-bold <%= amount_class %>"><%= format_money(amount_value, unit: amount_value.negative? ? '-' : '+') %></td>
+                    <td class="px-4 py-3 whitespace-nowrap">
+                      <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold <%= status_class %>"><%= row.match_status_label %></span>
+                    </td>
+                    <td class="px-4 py-3">
+                      <% if matched_movement.present? %>
+                        <div class="space-y-1">
+                          <p class="text-xs font-semibold text-slate-700">Cuenta: <%= matched_movement.account&.name.to_s.presence || 'Cuenta' %></p>
+                          <p class="text-xs text-slate-500"><%= matched_movement.occurred_at.in_time_zone('America/Caracas').strftime('%d/%m/%Y %H:%M') %> · Ref <%= matched_movement.reference.presence || '-' %></p>
+                          <%= link_to 'Ver movimiento', account_path(matched_movement.account_id, movement_id: matched_movement.id), class: 'inline-flex items-center rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100' %>
+                        </div>
+                      <% else %>
+                        <p class="text-xs text-slate-500"><%= row.match_note.presence || 'Sin coincidencia automatica.' %></p>
+                      <% end %>
+                    </td>
+                  </tr>
+                <% end %>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      <% end %>
+    </div>
+  <% end %>
+</div>

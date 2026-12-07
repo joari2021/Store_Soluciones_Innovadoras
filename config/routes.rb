@@ -76,6 +76,8 @@ Rails.application.routes.draw do
       get :search
     end
   end
+  get "cuentas/movimientos-por-verificar", to: "bank_movement_verifications#index", as: :bank_movement_verifications
+  post "cuentas/movimientos-por-verificar", to: "bank_movement_verifications#create"
   resources :accounts, path: "cuentas" do
     member do
       patch "movimientos/verificar-por-rango", action: :verify_movements_by_range, as: :verify_movements_by_range

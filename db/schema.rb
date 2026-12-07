@@ -10,10 +10,10 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.1].define(version: 2026_11_09_000000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_07_120500) do
   # These are extensions that must be enabled in order to support this database
+  enable_extension "pg_catalog.plpgsql"
   enable_extension "pg_trgm"
-  enable_extension "plpgsql"
 
   create_table "account_movements", force: :cascade do |t|
     t.bigint "account_id", null: false
@@ -166,6 +166,39 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_09_000000) do
     t.datetime "updated_at", null: false
     t.string "client"
     t.index ["saime_user_id"], name: "index_appointments_on_saime_user_id"
+  end
+
+  create_table "bank_movement_imports", force: :cascade do |t|
+    t.bigint "uploaded_by_id"
+    t.string "source_filename", null: false
+    t.integer "pages_count", default: 0, null: false
+    t.integer "rows_count", default: 0, null: false
+    t.text "notes"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["uploaded_by_id"], name: "index_bank_movement_imports_on_uploaded_by_id"
+  end
+
+  create_table "bank_movement_verifications", force: :cascade do |t|
+    t.bigint "bank_movement_import_id", null: false
+    t.bigint "matched_account_movement_id"
+    t.integer "row_index", null: false
+    t.date "movement_date", null: false
+    t.text "description", null: false
+    t.string "reference"
+    t.decimal "amount", precision: 14, scale: 2, null: false
+    t.string "match_status", default: "pending", null: false
+    t.text "match_note"
+    t.string "row_fingerprint", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["bank_movement_import_id", "row_fingerprint"], name: "index_bmv_on_import_and_fingerprint", unique: true
+    t.index ["bank_movement_import_id", "row_index"], name: "index_bmv_on_import_and_row", unique: true
+    t.index ["bank_movement_import_id"], name: "index_bank_movement_verifications_on_bank_movement_import_id"
+    t.index ["match_status"], name: "index_bank_movement_verifications_on_match_status"
+    t.index ["matched_account_movement_id"], name: "idx_on_matched_account_movement_id_90664c3e70"
+    t.index ["movement_date"], name: "index_bank_movement_verifications_on_movement_date"
+    t.index ["reference"], name: "index_bank_movement_verifications_on_reference"
   end
 
   create_table "beer_ticket_batches", force: :cascade do |t|
@@ -628,6 +661,35 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_09_000000) do
     t.index ["source_business_id", "created_at"], name: "idx_absorption_simulations_source_created"
     t.index ["source_business_id"], name: "index_inventory_absorption_simulations_on_source_business_id"
     t.index ["user_id"], name: "index_inventory_absorption_simulations_on_user_id"
+  end
+
+  create_table "inventory_audit_items", force: :cascade do |t|
+    t.bigint "inventory_audit_id", null: false
+    t.bigint "producto_id", null: false
+    t.string "status", default: "exacto", null: false
+    t.decimal "stock_sistema_momento", precision: 14, scale: 4, default: "0.0", null: false
+    t.decimal "quantity_difference", precision: 14, scale: 2, default: "0.0", null: false
+    t.datetime "audited_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["inventory_audit_id", "producto_id"], name: "idx_inventory_audit_items_unique_product_per_audit", unique: true
+    t.index ["inventory_audit_id", "status"], name: "idx_inventory_audit_items_audit_status"
+    t.index ["inventory_audit_id"], name: "index_inventory_audit_items_on_inventory_audit_id"
+    t.index ["producto_id"], name: "index_inventory_audit_items_on_producto_id"
+  end
+
+  create_table "inventory_audits", force: :cascade do |t|
+    t.bigint "business_id", null: false
+    t.bigint "user_id"
+    t.string "status", default: "in_progress", null: false
+    t.datetime "started_at", null: false
+    t.datetime "finished_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["business_id", "started_at"], name: "idx_inventory_audits_business_started_at"
+    t.index ["business_id", "status"], name: "idx_inventory_audits_business_status"
+    t.index ["business_id"], name: "index_inventory_audits_on_business_id"
+    t.index ["user_id"], name: "index_inventory_audits_on_user_id"
   end
 
   create_table "juegos", force: :cascade do |t|
@@ -1312,6 +1374,9 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_09_000000) do
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "appointments", "saime_users"
+  add_foreign_key "bank_movement_imports", "users", column: "uploaded_by_id"
+  add_foreign_key "bank_movement_verifications", "account_movements", column: "matched_account_movement_id"
+  add_foreign_key "bank_movement_verifications", "bank_movement_imports"
   add_foreign_key "beer_ticket_batches", "beer_ticket_setting_products"
   add_foreign_key "beer_ticket_setting_products", "beer_ticket_settings"
   add_foreign_key "beer_ticket_setting_products", "productos"
@@ -1365,6 +1430,10 @@ ActiveRecord::Schema[7.1].define(version: 2026_11_09_000000) do
   add_foreign_key "inventory_absorption_simulations", "businesses", column: "destination_business_id"
   add_foreign_key "inventory_absorption_simulations", "businesses", column: "source_business_id"
   add_foreign_key "inventory_absorption_simulations", "users"
+  add_foreign_key "inventory_audit_items", "inventory_audits"
+  add_foreign_key "inventory_audit_items", "productos"
+  add_foreign_key "inventory_audits", "businesses"
+  add_foreign_key "inventory_audits", "users"
   add_foreign_key "loss_recovery_entries", "accounts"
   add_foreign_key "loss_recovery_entries", "businesses"
   add_foreign_key "loss_recovery_entries", "ventas"
