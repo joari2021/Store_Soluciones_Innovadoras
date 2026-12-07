@@ -2148,23 +2148,19 @@ class VentasController < ApplicationController
   end
 
   def apply_historial_filters(scope, include_client_filter: true)
-    allowed_cash_shift_ids = allowed_historial_cash_shift_ids
+    restricted_cash_shift_id = restricted_historial_cash_shift_id_for_non_admin
     @cliente_query = params[:cliente_query].to_s.strip.presence
     @venta_id_query = params[:venta_id].to_s.strip
     @venta_id_query = nil unless @venta_id_query.match?(/\A\d+\z/)
-    @selected_cash_shift_id = params[:cash_shift_id].to_s.strip.presence
-    @all_cash_shifts_explicitly_selected = params.key?(:cash_shift_id) && @selected_cash_shift_id.blank?
+    @selected_cash_shift_id = if restricted_cash_shift_id.present?
+                                restricted_cash_shift_id.to_s
+                              else
+                                params[:cash_shift_id].to_s.strip.presence
+                              end
+    @all_cash_shifts_explicitly_selected = restricted_cash_shift_id.blank? && params.key?(:cash_shift_id) && @selected_cash_shift_id.blank?
 
-    if allowed_cash_shift_ids.present? && @selected_cash_shift_id.present? && !allowed_cash_shift_ids.include?(@selected_cash_shift_id.to_i)
-      @selected_cash_shift_id = allowed_cash_shift_ids.first.to_s
-    end
-
-    unless params.key?(:cash_shift_id)
-      latest_shift_id = if allowed_cash_shift_ids.present?
-                          allowed_cash_shift_ids.first
-                        else
-                          current_business.cash_shifts.order(opened_at: :desc).limit(1).pick(:id)
-                        end
+    if restricted_cash_shift_id.blank? && !params.key?(:cash_shift_id)
+      latest_shift_id = current_business.cash_shifts.order(opened_at: :desc).limit(1).pick(:id)
       @selected_cash_shift_id = latest_shift_id.to_s if latest_shift_id.present?
     end
     @selected_fecha_desde = parse_historial_date(params[:fecha_desde])
@@ -2187,8 +2183,8 @@ class VentasController < ApplicationController
 
     filtered_scope = scope.where.not(status: "draft")
 
-    if allowed_cash_shift_ids.present?
-      filtered_scope = filtered_scope.where(cash_shift_id: allowed_cash_shift_ids)
+    if restricted_cash_shift_id.present?
+      filtered_scope = filtered_scope.where(cash_shift_id: restricted_cash_shift_id)
     end
 
     if include_client_filter && @cliente_query.present?
@@ -2205,7 +2201,7 @@ class VentasController < ApplicationController
       filtered_scope = filtered_scope.where(ventas: { id: @venta_id_query.to_i })
     end
 
-    if @selected_cash_shift_id.present?
+    if @selected_cash_shift_id.present? && restricted_cash_shift_id.blank?
       filtered_scope = filtered_scope.where(cash_shift_id: @selected_cash_shift_id.to_i)
     end
 
@@ -2230,16 +2226,24 @@ class VentasController < ApplicationController
 
   def cash_shifts_for_historial_filter
     shifts_scope = current_business.cash_shifts.order(opened_at: :desc)
-    return shifts_scope.limit(10) if allowed_historial_cash_shift_ids.blank?
+    restricted_shift_id = restricted_historial_cash_shift_id_for_non_admin
+    return shifts_scope.limit(10) if restricted_shift_id.blank?
 
-    shifts_scope.where(id: allowed_historial_cash_shift_ids)
+    shifts_scope.where(id: restricted_shift_id)
   end
 
-  def allowed_historial_cash_shift_ids
+  def restricted_historial_cash_shift_id_for_non_admin
     return nil if current_user_admin?
-    return nil unless current_user_standard_staff? || current_user_manager?
 
-    @allowed_historial_cash_shift_ids ||= current_business.cash_shifts.order(opened_at: :desc).limit(2).pluck(:id)
+    @restricted_historial_cash_shift_id_for_non_admin ||= begin
+      open_shift_id = current_business.cash_shifts.open.order(opened_at: :desc).limit(1).pick(:id)
+      next open_shift_id if open_shift_id.present?
+
+      closed_shift_id = current_business.cash_shifts.closed.order(closed_at: :desc).limit(1).pick(:id)
+      next closed_shift_id if closed_shift_id.present?
+
+      current_business.cash_shifts.order(opened_at: :desc).limit(1).pick(:id)
+    end
   end
 
   def parse_historial_date(raw_value)
