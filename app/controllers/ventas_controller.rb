@@ -2153,6 +2153,7 @@ class VentasController < ApplicationController
     @venta_id_query = params[:venta_id].to_s.strip
     @venta_id_query = nil unless @venta_id_query.match?(/\A\d+\z/)
     @selected_cash_shift_id = params[:cash_shift_id].to_s.strip.presence
+    @all_cash_shifts_explicitly_selected = params.key?(:cash_shift_id) && @selected_cash_shift_id.blank?
 
     if allowed_cash_shift_ids.present? && @selected_cash_shift_id.present? && !allowed_cash_shift_ids.include?(@selected_cash_shift_id.to_i)
       @selected_cash_shift_id = allowed_cash_shift_ids.first.to_s
@@ -2324,7 +2325,11 @@ class VentasController < ApplicationController
       hash[:cliente_query] = @cliente_query if @cliente_query.present?
       hash[:venta_id] = @venta_id_query if @venta_id_query.present?
       hash[:producto_query] = @producto_query if @producto_query.present?
-      hash[:cash_shift_id] = @selected_cash_shift_id if @selected_cash_shift_id.present?
+      if @selected_cash_shift_id.present?
+        hash[:cash_shift_id] = @selected_cash_shift_id
+      elsif @all_cash_shifts_explicitly_selected
+        hash[:cash_shift_id] = ""
+      end
       hash[:fecha_desde] = format_historial_date(@selected_fecha_desde) if @selected_fecha_desde.present?
       hash[:fecha_hasta] = format_historial_date(@selected_fecha_hasta) if @selected_fecha_hasta.present?
     end
