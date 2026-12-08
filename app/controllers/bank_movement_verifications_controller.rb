@@ -11,9 +11,14 @@ class BankMovementVerificationsController < ApplicationController
   end
 
   def create
-    source_file = params.dig(:bank_movement_import, :source_pdf)
+    source_file = params.dig(:bank_movement_import, :source_file)
     if source_file.blank?
-      return redirect_to bank_movement_verifications_path, alert: "Selecciona un PDF para importar movimientos."
+      return redirect_to bank_movement_verifications_path, alert: "Selecciona un archivo Excel para importar movimientos."
+    end
+
+    unless valid_excel_file?(source_file)
+      return redirect_to bank_movement_verifications_path,
+                         alert: "Formato no soportado. Carga un archivo .xlsx, .xls o .csv."
     end
 
     import = BankMovementImport.new(
@@ -21,19 +26,19 @@ class BankMovementVerificationsController < ApplicationController
       uploaded_by: Current.user,
     )
 
-    parsed = BankMovements::PdfStatementParser.new(source_file.tempfile.path).call
+    parsed = BankMovements::ExcelStatementParser.new(source_file.tempfile.path).call
 
     if parsed.rows.blank?
       return redirect_to bank_movement_verifications_path,
-                         alert: "No se detectaron movimientos validos en el PDF. Verifica el formato del banco."
+                         alert: "No se detectaron movimientos validos en el Excel. Verifica el formato del banco."
     end
 
     ActiveRecord::Base.transaction do
       import.pages_count = parsed.pages_count
       import.rows_count = parsed.rows.size
-      import.notes = "Importado automaticamente desde PDF bancario."
+      import.notes = "Importado automaticamente desde Excel bancario."
       import.save!
-      import.source_pdf.attach(source_file)
+      import.source_file.attach(source_file)
 
       parsed.rows.each_with_index do |row, idx|
         verification = import.bank_movement_verifications.new(
@@ -52,7 +57,7 @@ class BankMovementVerificationsController < ApplicationController
                 notice: "Se importaron #{import.rows_count} movimientos desde #{import.source_filename}."
   rescue StandardError => e
     redirect_to bank_movement_verifications_path,
-                alert: "No se pudo procesar el PDF: #{e.message}"
+                alert: "No se pudo procesar el archivo Excel: #{e.message}"
   end
 
   def destroy_all
@@ -86,5 +91,10 @@ class BankMovementVerificationsController < ApplicationController
     return if current_user_admin?
 
     deny_access("Solo el administrador puede cargar movimientos bancarios.")
+  end
+
+  def valid_excel_file?(source_file)
+    extension = File.extname(source_file.original_filename.to_s).downcase
+    %w[.xlsx .xls .csv].include?(extension)
   end
 end

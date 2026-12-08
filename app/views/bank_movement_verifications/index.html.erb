@@ -7,7 +7,7 @@
           Conciliacion bancaria global
         </span>
         <h1 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-800 md:text-4xl">Movimientos por Verificar</h1>
-        <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600 md:text-base">Esta vista es global para todos los negocios. Aqui se cargan estados de cuenta en PDF y se comparan automaticamente con los movimientos registrados en el sistema.</p>
+        <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600 md:text-base">Esta vista es global para todos los negocios. Aqui se cargan estados de cuenta en Excel y se comparan automaticamente con los movimientos registrados en el sistema.</p>
       </div>
       <div class="w-full md:w-auto">
         <% if current_user_admin? %>
@@ -15,10 +15,10 @@
             <%= form_with url: bank_movement_verifications_path, method: :post, local: true, multipart: true, class: "inline-flex w-full flex-col gap-2 md:w-auto" do |f| %>
               <label class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-200 transition-all hover:bg-slate-800 active:scale-95">
                 <i data-lucide="upload" class="h-4 w-4"></i>
-                Cargar movimientos bancarios (PDF)
-                <%= f.file_field :source_pdf,
-                                 accept: "application/pdf",
-                                 name: "bank_movement_import[source_pdf]",
+                Cargar movimientos bancarios (Excel)
+                <%= f.file_field :source_file,
+                                 accept: ".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv",
+                                 name: "bank_movement_import[source_file]",
                                  class: "hidden",
                                  onchange: "this.form.submit()" %>
               </label>
@@ -32,12 +32,12 @@
               <i data-lucide="trash-2" class="h-4 w-4"></i>
               Limpiar movimientos por verificar
             <% end %>
-            <p class="text-[11px] text-slate-500">Se procesan todas las paginas. Encabezados y pie de pagina son ignorados automaticamente.</p>
+            <p class="text-[11px] text-slate-500">Se procesan todas las hojas del archivo. Encabezados y filas de pie no se toman en cuenta.</p>
           </div>
         <% else %>
           <span class="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-500">
             <i data-lucide="lock" class="h-4 w-4"></i>
-            Solo administrador puede cargar PDF
+            Solo administrador puede cargar Excel
           </span>
         <% end %>
       </div>
@@ -49,7 +49,7 @@
         <i data-lucide="inbox" class="h-6 w-6"></i>
       </div>
       <h3 class="text-base font-semibold text-slate-700">No existen movimientos por verificar</h3>
-      <p class="mt-1 text-sm text-slate-500">Carga un PDF bancario para generar la tabla de conciliacion.</p>
+      <p class="mt-1 text-sm text-slate-500">Carga un Excel bancario para generar la tabla de conciliacion.</p>
     </div>
   <% else %>
     <div class="space-y-5">
