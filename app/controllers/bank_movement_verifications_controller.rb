@@ -101,18 +101,18 @@ class BankMovementVerificationsController < ApplicationController
   end
 
   def build_business_badges_by_id
-    Business.order(:id).pluck(:id).each_with_index.each_with_object({}) do |(business_id, idx), hash|
+    Business.order(:id).select(:id, :name).each_with_index.each_with_object({}) do |business, idx, hash|
       rank = idx + 1
       badge = case rank
               when 1
-                { label: "Primer negocio", class_name: "bg-cyan-100 text-cyan-700 ring-cyan-200" }
+                { label: business.name.to_s.presence || "Negocio ##{business.id}", class_name: "bg-cyan-100 text-cyan-700 ring-cyan-200" }
               when 2
-                { label: "Segundo negocio", class_name: "bg-amber-100 text-amber-700 ring-amber-200" }
+                { label: business.name.to_s.presence || "Negocio ##{business.id}", class_name: "bg-amber-100 text-amber-700 ring-amber-200" }
               else
-                { label: "Negocio ##{rank}", class_name: "bg-violet-100 text-violet-700 ring-violet-200" }
+                { label: business.name.to_s.presence || "Negocio ##{business.id}", class_name: "bg-violet-100 text-violet-700 ring-violet-200" }
               end
 
-      hash[business_id] = badge
+      hash[business.id] = badge
     end
   end
 end
