@@ -11,18 +11,30 @@
       </div>
       <div class="w-full md:w-auto">
         <% if current_user_admin? %>
-          <%= form_with url: bank_movement_verifications_path, method: :post, local: true, multipart: true, class: "inline-flex w-full flex-col gap-2 md:w-auto" do |f| %>
-            <label class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-200 transition-all hover:bg-slate-800 active:scale-95">
-              <i data-lucide="upload" class="h-4 w-4"></i>
-              Cargar movimientos bancarios (PDF)
-              <%= f.file_field :source_pdf,
-                               accept: "application/pdf",
-                               name: "bank_movement_import[source_pdf]",
-                               class: "hidden",
-                               onchange: "this.form.submit()" %>
-            </label>
+          <div class="inline-flex w-full flex-col gap-2 md:w-auto">
+            <%= form_with url: bank_movement_verifications_path, method: :post, local: true, multipart: true, class: "inline-flex w-full flex-col gap-2 md:w-auto" do |f| %>
+              <label class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-200 transition-all hover:bg-slate-800 active:scale-95">
+                <i data-lucide="upload" class="h-4 w-4"></i>
+                Cargar movimientos bancarios (PDF)
+                <%= f.file_field :source_pdf,
+                                 accept: "application/pdf",
+                                 name: "bank_movement_import[source_pdf]",
+                                 class: "hidden",
+                                 onchange: "this.form.submit()" %>
+              </label>
+            <% end %>
+            <%= link_to "Limpiar movimientos por verificar",
+                        bank_movement_verifications_path,
+                        class: "inline-flex items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3 text-sm font-semibold text-rose-700 shadow-sm transition-all hover:bg-rose-100 active:scale-95",
+                        data: {
+                          turbo_method: :delete,
+                          turbo_confirm: "Esto eliminara todas las cargas y filas de movimientos por verificar. Deseas continuar?"
+                        } do %>
+              <i data-lucide="trash-2" class="h-4 w-4"></i>
+              Limpiar movimientos por verificar
+            <% end %>
             <p class="text-[11px] text-slate-500">Se procesan todas las paginas. Encabezados y pie de pagina son ignorados automaticamente.</p>
-          <% end %>
+          </div>
         <% else %>
           <span class="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-500">
             <i data-lucide="lock" class="h-4 w-4"></i>

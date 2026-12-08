@@ -1,7 +1,7 @@
 class BankMovementVerificationsController < ApplicationController
   before_action :require_business
   before_action -> { require_module_access!(:accounts) }
-  before_action :ensure_can_upload_movements!, only: :create
+  before_action :ensure_can_upload_movements!, only: %i[create destroy_all]
 
   def index
     @imports = BankMovementImport
@@ -53,6 +53,25 @@ class BankMovementVerificationsController < ApplicationController
   rescue StandardError => e
     redirect_to bank_movement_verifications_path,
                 alert: "No se pudo procesar el PDF: #{e.message}"
+  end
+
+  def destroy_all
+    imports_scope = BankMovementImport.all
+    imports_count = imports_scope.count
+
+    if imports_count.zero?
+      return redirect_to bank_movement_verifications_path, alert: "No hay movimientos por verificar para limpiar."
+    end
+
+    imports_scope.find_each do |import|
+      import.destroy!
+    end
+
+    redirect_to bank_movement_verifications_path,
+                notice: "Se limpiaron #{imports_count} carga(s) de movimientos por verificar."
+  rescue StandardError => e
+    redirect_to bank_movement_verifications_path,
+                alert: "No se pudieron limpiar los movimientos: #{e.message}"
   end
 
   private
