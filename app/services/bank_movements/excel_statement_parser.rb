@@ -116,9 +116,24 @@ module BankMovements
     end
 
     def parse_date(value)
-      return value.to_date if value.respond_to?(:to_date)
+      case value
+      when Date
+        return value
+      when Time, DateTime
+        return value.to_date
+      when Numeric
+        # Excel date serial (1900 system). Roo usually normalizes dates,
+        # but this fallback avoids day/month swaps when a numeric serial leaks through.
+        return Date.new(1899, 12, 30) + value.to_i
+      end
 
-      Date.strptime(value.to_s.strip, "%d/%m/%Y")
+      raw = value.to_s.strip
+      return nil if raw.blank?
+
+      return Date.strptime(raw.tr("-", "/"), "%d/%m/%Y") if raw.match?(%r{\A\d{1,2}[/-]\d{1,2}[/-]\d{4}\z})
+      return Date.iso8601(raw) if raw.match?(%r{\A\d{4}-\d{2}-\d{2}\z})
+
+      Date.parse(raw)
     rescue ArgumentError
       nil
     end
