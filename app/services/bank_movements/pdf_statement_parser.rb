@@ -119,15 +119,16 @@ module BankMovements
     def parse_amount(token)
       return 0.to_d if token.blank?
 
-      numeric = token.to_s.gsub(/[.\s]/, "").sub(",", ".")
+        normalized_token = token.to_s.tr("−–—", "-")
+        numeric = normalized_token.gsub(/[.\s]/, "").sub(",", ".")
       BigDecimal(numeric)
     rescue ArgumentError
       0.to_d
     end
 
     def signed_amount_from_columns(debe_amount, haber_amount)
-      return -debe_amount if debe_amount.positive?
-      return haber_amount if haber_amount.positive?
+        return -debe_amount.abs if debe_amount.to_d.nonzero?
+        return haber_amount.abs if haber_amount.to_d.nonzero?
 
       0.to_d
     end
