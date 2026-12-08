@@ -25,19 +25,22 @@ module BankMovements
     private
 
     def parse_page(page_text)
+      layout = detect_table_layout(page_text)
       parsed_rows = []
       current_row = nil
 
       page_text.each_line do |raw_line|
+        prepared_line = prepare_line(raw_line)
         line = normalize_line(raw_line)
         next if line.blank?
         next if ignorable_line?(line)
 
         if line.match?(DATE_REGEX)
           parsed_rows << current_row if valid_row?(current_row)
-          current_row = parse_main_row(line)
+          current_row = parse_main_row(line, prepared_line: prepared_line, layout: layout)
         elsif current_row.present?
-          continuation = sanitize_description(line)
+          continuation = description_fragment_from_columns(prepared_line, layout)
+          continuation = sanitize_description(line) if continuation.blank? && layout.blank?
           next if continuation.blank?
 
           current_row[:description] = [current_row[:description], continuation].join(" ").squish
@@ -48,7 +51,7 @@ module BankMovements
       parsed_rows
     end
 
-    def parse_main_row(line)
+    def parse_main_row(line, prepared_line:, layout: nil)
       columns = line.split(/\s{2,}/).map { |token| token.to_s.strip }.reject(&:blank?)
       return nil if columns.size < 6
 
@@ -70,7 +73,11 @@ module BankMovements
       signed_amount = signed_amount_from_columns(debe_amount, haber_amount)
       return nil if signed_amount.zero?
 
-      description = sanitize_description(description_token)
+      description = if layout.present?
+                      description_fragment_from_columns(prepared_line, layout)
+                    else
+                      sanitize_description(description_token)
+                    end
 
       {
         movement_date: movement_date,
@@ -80,6 +87,44 @@ module BankMovements
       }
     end
 
+    def detect_table_layout(page_text)
+      page_text.each_line do |raw_line|
+        prepared_line = prepare_line(raw_line)
+        normalized = normalize_line(prepared_line)
+        next if normalized.blank?
+
+        normalized_ascii = I18n.transliterate(normalized).downcase
+        next unless normalized_ascii.include?("tipo operacion") && normalized_ascii.include?("descripcion") && normalized_ascii.include?("referencia")
+
+        description_start = prepared_line.index(/Descripci[oó]n/i)
+        reference_start = prepared_line.index(/Referencia/i)
+        next if description_start.blank? || reference_start.blank? || reference_start <= description_start
+
+        return {
+          description_start: description_start,
+          reference_start: reference_start,
+        }
+      end
+
+      nil
+    end
+
+    def description_fragment_from_columns(prepared_line, layout)
+      return nil if layout.blank?
+
+      description_start = layout[:description_start].to_i
+      reference_start = layout[:reference_start].to_i
+      return nil if description_start.negative? || reference_start <= description_start
+      return nil if prepared_line.length <= description_start
+
+      segment = prepared_line[description_start...reference_start].to_s
+      sanitize_description(segment)
+    end
+
+    def prepare_line(raw_line)
+      raw_line.to_s.gsub("\u00A0", " ").rstrip
+    end
+
     def valid_row?(row)
       return false if row.blank?
 
@@ -87,7 +132,7 @@ module BankMovements
     end
 
     def normalize_line(raw_line)
-      raw_line.to_s.gsub("\u00A0", " ").strip
+      prepare_line(raw_line).strip
     end
 
     def ignorable_line?(line)
@@ -125,16 +170,16 @@ module BankMovements
     def parse_amount(token)
       return 0.to_d if token.blank?
 
-        normalized_token = token.to_s.tr("−–—", "-")
-        numeric = normalized_token.gsub(/[.\s]/, "").sub(",", ".")
+      normalized_token = token.to_s.tr("−–—", "-")
+      numeric = normalized_token.gsub(/[.\s]/, "").sub(",", ".")
       BigDecimal(numeric)
     rescue ArgumentError
       0.to_d
     end
 
     def signed_amount_from_columns(debe_amount, haber_amount)
-        return -debe_amount.abs if debe_amount.to_d.nonzero?
-        return haber_amount.abs if haber_amount.to_d.nonzero?
+      return -debe_amount.abs if debe_amount.to_d.nonzero?
+      return haber_amount.abs if haber_amount.to_d.nonzero?
 
       0.to_d
     end
