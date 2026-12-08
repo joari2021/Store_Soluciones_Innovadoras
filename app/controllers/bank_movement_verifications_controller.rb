@@ -101,7 +101,7 @@ class BankMovementVerificationsController < ApplicationController
   end
 
   def build_business_badges_by_id
-    Business.order(:id).select(:id, :name).each_with_index.each_with_object({}) do |business, idx, hash|
+    Business.order(:id).select(:id, :name).each_with_index.each_with_object({}) do |(business, idx), hash|
       rank = idx + 1
       badge = case rank
               when 1
