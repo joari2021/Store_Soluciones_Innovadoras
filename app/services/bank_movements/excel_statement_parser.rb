@@ -118,13 +118,13 @@ module BankMovements
     def parse_date(value)
       case value
       when Date
-        return value
+        return swap_day_month(value)
       when Time, DateTime
-        return value.to_date
+        return swap_day_month(value.to_date)
       when Numeric
         # Excel date serial (1900 system). Roo usually normalizes dates,
         # but this fallback avoids day/month swaps when a numeric serial leaks through.
-        return Date.new(1899, 12, 30) + value.to_i
+        return swap_day_month(Date.new(1899, 12, 30) + value.to_i)
       end
 
       raw = value.to_s.strip
@@ -136,6 +136,12 @@ module BankMovements
       Date.parse(raw)
     rescue ArgumentError
       nil
+    end
+
+    def swap_day_month(date)
+      Date.new(date.year, date.day, date.month)
+    rescue ArgumentError
+      date
     end
 
     def parse_amount(value)
