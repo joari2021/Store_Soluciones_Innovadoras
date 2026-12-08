@@ -34,7 +34,7 @@ module BankMovements
         next if ignorable_line?(line)
 
         if line.match?(DATE_REGEX)
-          parsed_rows << current_row if current_row.present?
+          parsed_rows << current_row if valid_row?(current_row)
           current_row = parse_main_row(line)
         elsif current_row.present?
           continuation = sanitize_description(line)
@@ -44,7 +44,7 @@ module BankMovements
         end
       end
 
-      parsed_rows << current_row if current_row.present?
+      parsed_rows << current_row if valid_row?(current_row)
       parsed_rows
     end
 
@@ -60,7 +60,8 @@ module BankMovements
       debe_token = columns[-3]
       reference_token = columns[-4]
       left_columns = columns[1..-5] || []
-      description_token = left_columns.last.to_s
+      description_tokens = left_columns.drop(3)
+      description_token = description_tokens.join(" ")
 
       return nil unless saldo_token.match?(AMOUNT_REGEX)
 
@@ -70,7 +71,6 @@ module BankMovements
       return nil if signed_amount.zero?
 
       description = sanitize_description(description_token)
-      return nil if description.blank?
 
       {
         movement_date: movement_date,
@@ -78,6 +78,12 @@ module BankMovements
         reference: sanitize_reference(reference_token),
         amount: signed_amount,
       }
+    end
+
+    def valid_row?(row)
+      return false if row.blank?
+
+      row[:movement_date].present? && row[:amount].to_d.nonzero? && row[:description].to_s.strip.present?
     end
 
     def normalize_line(raw_line)
