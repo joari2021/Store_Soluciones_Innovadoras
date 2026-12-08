@@ -23,8 +23,7 @@
                                  onchange: "this.form.submit()" %>
               </label>
             <% end %>
-            <%= link_to "Limpiar movimientos por verificar",
-                        bank_movement_verifications_path,
+            <%= link_to bank_movement_verifications_path,
                         class: "inline-flex items-center justify-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-5 py-3 text-sm font-semibold text-rose-700 shadow-sm transition-all hover:bg-rose-100 active:scale-95",
                         data: {
                           turbo_method: :delete,
