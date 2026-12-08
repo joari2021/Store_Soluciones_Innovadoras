@@ -90,12 +90,14 @@
                                     else "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
                                     end %>
                   <% amount_value = row.amount.to_d %>
+                  <% amount_abs_value = amount_value.abs %>
+                  <% amount_sign = amount_value.negative? ? '-' : '+' %>
                   <% amount_class = amount_value.negative? ? 'text-rose-700' : 'text-emerald-700' %>
                   <tr class="transition-all duration-150 hover:bg-slate-50/70">
                     <td class="px-4 py-3 whitespace-nowrap font-semibold text-slate-700"><%= row.movement_date.strftime('%d/%m/%Y') %></td>
                     <td class="px-4 py-3 min-w-[22rem] text-slate-700"><%= row.description %></td>
                     <td class="px-4 py-3 whitespace-nowrap text-slate-600"><%= row.reference.presence || '-' %></td>
-                    <td class="px-4 py-3 whitespace-nowrap text-right font-bold <%= amount_class %>"><%= format_money(amount_value, unit: amount_value.negative? ? '-' : '+') %></td>
+                    <td class="px-4 py-3 whitespace-nowrap text-right font-bold <%= amount_class %>"><%= format_money(amount_abs_value, unit: amount_sign) %></td>
                     <td class="px-4 py-3 whitespace-nowrap">
                       <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold <%= status_class %>"><%= row.match_status_label %></span>
                     </td>

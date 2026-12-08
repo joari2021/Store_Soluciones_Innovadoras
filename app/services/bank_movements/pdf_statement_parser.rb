@@ -25,22 +25,19 @@ module BankMovements
     private
 
     def parse_page(page_text)
-      layout = detect_table_layout(page_text)
       parsed_rows = []
       current_row = nil
 
       page_text.each_line do |raw_line|
-        prepared_line = prepare_line(raw_line)
         line = normalize_line(raw_line)
         next if line.blank?
         next if ignorable_line?(line)
 
         if line.match?(DATE_REGEX)
           parsed_rows << current_row if valid_row?(current_row)
-          current_row = parse_main_row(line, prepared_line: prepared_line, layout: layout)
+          current_row = parse_main_row(line)
         elsif current_row.present?
-          continuation = description_fragment_from_columns(prepared_line, layout)
-          continuation = sanitize_description(line) if continuation.blank? && layout.blank?
+          continuation = continuation_description_fragment(line, current_row)
           next if continuation.blank?
 
           current_row[:description] = [current_row[:description], continuation].join(" ").squish
@@ -51,7 +48,7 @@ module BankMovements
       parsed_rows
     end
 
-    def parse_main_row(line, prepared_line:, layout: nil)
+    def parse_main_row(line)
       columns = line.split(/\s{2,}/).map { |token| token.to_s.strip }.reject(&:blank?)
       return nil if columns.size < 6
 
@@ -63,6 +60,7 @@ module BankMovements
       debe_token = columns[-3]
       reference_token = columns[-4]
       left_columns = columns[1..-5] || []
+      operation_type = left_columns[2].to_s
       description_tokens = left_columns.drop(3)
       description_token = description_tokens.join(" ")
 
@@ -73,52 +71,28 @@ module BankMovements
       signed_amount = signed_amount_from_columns(debe_amount, haber_amount)
       return nil if signed_amount.zero?
 
-      description = if layout.present?
-                      description_fragment_from_columns(prepared_line, layout)
-                    else
-                      sanitize_description(description_token)
-                    end
+      description = sanitize_description(description_token)
 
       {
         movement_date: movement_date,
         description: description,
+        operation_type: operation_type,
         reference: sanitize_reference(reference_token),
         amount: signed_amount,
       }
     end
 
-    def detect_table_layout(page_text)
-      page_text.each_line do |raw_line|
-        prepared_line = prepare_line(raw_line)
-        normalized = normalize_line(prepared_line)
-        next if normalized.blank?
+    def continuation_description_fragment(line, row)
+      tokens = line.split(/\s{2,}/).map { |token| token.to_s.strip }.reject(&:blank?)
+      return nil if tokens.blank?
 
-        normalized_ascii = I18n.transliterate(normalized).downcase
-        next unless normalized_ascii.include?("tipo operacion") && normalized_ascii.include?("descripcion") && normalized_ascii.include?("referencia")
+      operation_tokens = row[:operation_type].to_s.split(/\s+/).map { |token| normalize_word(token) }.reject(&:blank?)
 
-        description_start = prepared_line.index(/Descripci[oó]n/i)
-        reference_start = prepared_line.index(/Referencia/i)
-        next if description_start.blank? || reference_start.blank? || reference_start <= description_start
-
-        return {
-          description_start: description_start,
-          reference_start: reference_start,
-        }
+      while tokens.size > 1 && operation_tokens.include?(normalize_word(tokens.first))
+        tokens.shift
       end
 
-      nil
-    end
-
-    def description_fragment_from_columns(prepared_line, layout)
-      return nil if layout.blank?
-
-      description_start = layout[:description_start].to_i
-      reference_start = layout[:reference_start].to_i
-      return nil if description_start.negative? || reference_start <= description_start
-      return nil if prepared_line.length <= description_start
-
-      segment = prepared_line[description_start...reference_start].to_s
-      sanitize_description(segment)
+      sanitize_description(tokens.join(" "))
     end
 
     def prepare_line(raw_line)
@@ -189,12 +163,11 @@ module BankMovements
     end
 
     def sanitize_description(token)
-      cleaned = token.to_s
-                     .gsub(/\ATELF\.?:?/i, "")
-                     .gsub(/\bPAGOMOVIL\w*\b/i, "")
-                     .strip
+      token.to_s.squish
+    end
 
-      cleaned.squish
+    def normalize_word(token)
+      I18n.transliterate(token.to_s).downcase.gsub(/[^a-z0-9]/, "")
     end
   end
 end
