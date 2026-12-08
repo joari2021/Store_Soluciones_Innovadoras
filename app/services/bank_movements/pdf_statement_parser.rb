@@ -72,6 +72,7 @@ module BankMovements
       return nil if signed_amount.zero?
 
       description = sanitize_description(description_token)
+      description = strip_operation_prefix_from_description(description, operation_type)
 
       {
         movement_date: movement_date,
@@ -84,15 +85,9 @@ module BankMovements
 
     def continuation_description_fragment(line, row)
       tokens = line.split(/\s{2,}/).map { |token| token.to_s.strip }.reject(&:blank?)
-      return nil if tokens.blank?
-
-      operation_tokens = row[:operation_type].to_s.split(/\s+/).map { |token| normalize_word(token) }.reject(&:blank?)
-
-      while tokens.size > 1 && operation_tokens.include?(normalize_word(tokens.first))
-        tokens.shift
-      end
-
-      sanitize_description(tokens.join(" "))
+      raw_text = tokens.present? ? tokens.join(" ") : line.to_s
+      stripped = strip_operation_prefix_from_description(raw_text, row[:operation_type])
+      sanitize_description(stripped)
     end
 
     def prepare_line(raw_line)
@@ -131,6 +126,8 @@ module BankMovements
         /saldo\s+anterior/,
         /saldo\s+final/,
         /pagina\s+\d+/,
+        /la\s+informacion\s+reflejada\s+en/,
+        /este\s+reporte\s+es\s+confidencial/,
       ]
       footer_patterns.any? { |pattern| normalized.match?(pattern) }
     end
@@ -164,6 +161,21 @@ module BankMovements
 
     def sanitize_description(token)
       token.to_s.squish
+    end
+
+    def strip_operation_prefix_from_description(text, operation_type)
+      cleaned = text.to_s.squish
+      return cleaned if cleaned.blank?
+
+      operation_tokens = operation_type.to_s.split(/\s+/).map { |token| normalize_word(token) }.reject(&:blank?)
+      return cleaned if operation_tokens.blank?
+
+      words = cleaned.split(/\s+/)
+      while words.any? && operation_tokens.include?(normalize_word(words.first))
+        words.shift
+      end
+
+      words.join(" ").squish
     end
 
     def normalize_word(token)
