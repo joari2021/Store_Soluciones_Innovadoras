@@ -103,7 +103,11 @@
                     </td>
                     <td class="px-4 py-3">
                       <% if matched_movement.present? %>
+                        <% badge_meta = @business_badges_by_id.to_h[matched_movement.account&.business_id] %>
                         <div class="space-y-1">
+                          <% if badge_meta.present? %>
+                            <span class="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 <%= badge_meta[:class_name] %>"><%= badge_meta[:label] %></span>
+                          <% end %>
                           <p class="text-xs font-semibold text-slate-700">Cuenta: <%= matched_movement.account&.name.to_s.presence || 'Cuenta' %></p>
                           <p class="text-xs text-slate-500"><%= matched_movement.occurred_at.in_time_zone('America/Caracas').strftime('%d/%m/%Y %H:%M') %> · Ref <%= matched_movement.reference.presence || '-' %></p>
                           <%= link_to 'Ver movimiento', account_path(matched_movement.account_id, movement_id: matched_movement.id), class: 'inline-flex items-center rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100' %>

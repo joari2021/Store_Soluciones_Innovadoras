@@ -5,9 +5,11 @@ class BankMovementVerificationsController < ApplicationController
 
   def index
     @imports = BankMovementImport
-      .includes(:uploaded_by, bank_movement_verifications: { matched_account_movement: :account })
+      .includes(:uploaded_by, bank_movement_verifications: { matched_account_movement: { account: :business } })
       .recent_first
       .limit(50)
+
+    @business_badges_by_id = build_business_badges_by_id
   end
 
   def create
@@ -96,5 +98,21 @@ class BankMovementVerificationsController < ApplicationController
   def valid_excel_file?(source_file)
     extension = File.extname(source_file.original_filename.to_s).downcase
     %w[.xlsx .xls .csv].include?(extension)
+  end
+
+  def build_business_badges_by_id
+    Business.order(:id).pluck(:id).each_with_index.each_with_object({}) do |(business_id, idx), hash|
+      rank = idx + 1
+      badge = case rank
+              when 1
+                { label: "Primer negocio", class_name: "bg-cyan-100 text-cyan-700 ring-cyan-200" }
+              when 2
+                { label: "Segundo negocio", class_name: "bg-amber-100 text-amber-700 ring-amber-200" }
+              else
+                { label: "Negocio ##{rank}", class_name: "bg-violet-100 text-violet-700 ring-violet-200" }
+              end
+
+      hash[business_id] = badge
+    end
   end
 end
