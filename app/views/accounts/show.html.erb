@@ -311,7 +311,7 @@
                   <td class="movement-col-type px-5 py-3 text-sm font-semibold text-slate-800"><%= movement.movement_kind_label %></td>
                   <td class="px-5 py-3 text-xs text-slate-500" data-movement-date-cell="true"><%= l(movement.occurred_at.in_time_zone('Caracas'), format: :short) rescue movement.occurred_at.strftime('%d/%m/%Y %H:%M') %></td>
                   <td class="movement-col-method px-5 py-3 text-xs text-slate-600"><%= movement.payment_method.present? ? movement.payment_method_label : '-' %></td>
-                  <td class="px-5 py-3 text-xs text-slate-600"><%= movement_reference_value.presence || '-' %></td>
+                  <td class="px-5 py-3 text-xs text-slate-600" data-movement-reference-cell="true"><%= movement_reference_value.presence || '-' %></td>
                   <td class="px-5 py-3 text-sm text-slate-600"><%= account_movement_display_description(movement) %></td>
                   <td class="px-5 py-3 text-right text-sm font-bold <%= amount_positive ? 'text-emerald-600' : 'text-red-600' %>"><%= amount_positive ? '+' : '-' %><%= format_money(signed_amount.abs, unit: @account.currency_symbol) %></td>
                   <td class="px-5 py-3 text-right">
@@ -347,16 +347,17 @@
                           <i data-lucide="eye" class="h-4 w-4"></i>
                         <% end %>
                       <% end %>
-                      <% if current_user_admin? %>
+                      <% if current_user_admin? && !manual_account_movement_editable?(movement) %>
                         <button type="button"
                               class="js-icon-tooltip inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-700 shadow-sm transition-colors hover:bg-indigo-100 hover:text-indigo-800"
                               data-edit-time-toggle="true"
                               data-edit-time-url="<%= update_movement_time_account_path(@account, movement_id: movement.id) %>"
                               data-current-time="<%= movement.occurred_at.in_time_zone('America/Caracas').strftime('%H:%M') %>"
-                              data-tooltip="Editar hora del movimiento"
+                                data-current-reference="<%= movement_reference_value %>"
+                                data-tooltip="Editar hora y referencia"
                               data-tooltip-side="left"
-                              aria-label="Editar hora del movimiento">
-                          <i data-lucide="clock-3" class="h-4 w-4"></i>
+                                aria-label="Editar hora y referencia">
+                          <i data-lucide="pencil-line" class="h-4 w-4"></i>
                         </button>
                       <% end %>
                       <% if manual_account_movement_editable?(movement) %>
@@ -682,30 +683,50 @@
         rows.forEach((row) => tableBody.appendChild(row));
       };
 
-      const askTime = async (initialValue) => {
+      const askMovementQuickEdit = async ({ initialTime, initialReference }) => {
+        const validTime = (value) => String(value || '').match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+        const validReference = (value) => {
+          const normalized = String(value || '').trim();
+          if (!normalized) return true;
+          return /^\d{4}$/.test(normalized);
+        };
+
         if (window.Swal?.fire) {
           const result = await window.Swal.fire({
-            title: 'Editar hora',
-            input: 'time',
-            inputValue: initialValue || '',
-            inputLabel: 'Selecciona la nueva hora',
+            title: 'Editar hora y referencia',
+            html: `
+              <div class="space-y-3 text-left">
+                <label class="block text-sm font-medium text-slate-600">Hora</label>
+                <input id="movement-quick-time" type="time" value="${String(initialTime || '')}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                <label class="block text-sm font-medium text-slate-600">Referencia (4 digitos)</label>
+                <input id="movement-quick-reference" type="text" inputmode="numeric" maxlength="4" value="${String(initialReference || '')}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Ej: 6785" />
+              </div>
+            `,
             showCancelButton: true,
             confirmButtonText: 'Guardar',
             cancelButtonText: 'Cancelar',
+            focusConfirm: false,
             heightAuto: false,
-            inputValidator: (value) => {
-              if (!String(value || '').match(/^([01]?\d|2[0-3]):([0-5]\d)$/)) {
+            preConfirm: () => {
+              const timeValue = String(document.getElementById('movement-quick-time')?.value || '').trim();
+              const referenceValue = String(document.getElementById('movement-quick-reference')?.value || '').trim();
+              if (!validTime(timeValue)) {
                 return 'Indica una hora valida en formato HH:MM.';
               }
-              return undefined;
+              if (!validReference(referenceValue)) {
+                return 'La referencia debe tener exactamente 4 digitos.';
+              }
+              return { movement_time: timeValue, movement_reference: referenceValue };
             },
           });
-          return result.isConfirmed ? String(result.value || '').trim() : null;
+          return result.isConfirmed ? result.value : null;
         }
 
-        const value = window.prompt('Indica la nueva hora (HH:MM):', initialValue || '');
-        const normalized = String(value || '').trim();
-        return normalized.match(/^([01]?\d|2[0-3]):([0-5]\d)$/) ? normalized : null;
+        const timeValue = String(window.prompt('Indica la nueva hora (HH:MM):', initialTime || '') || '').trim();
+        if (!validTime(timeValue)) return null;
+        const referenceValue = String(window.prompt('Indica la referencia (4 digitos, opcional):', initialReference || '') || '').trim();
+        if (!validReference(referenceValue)) return null;
+        return { movement_time: timeValue, movement_reference: referenceValue };
       };
 
       document.addEventListener('click', async (event) => {
@@ -716,8 +737,11 @@
         if (!updateUrl) return;
 
         const movementId = String(button.closest('[data-movement-row="true"]')?.dataset.movementId || '').trim();
-        const selectedTime = await askTime(button.dataset.currentTime || '');
-        if (!selectedTime) return;
+        const selectedEdit = await askMovementQuickEdit({
+          initialTime: button.dataset.currentTime || '',
+          initialReference: button.dataset.currentReference || '',
+        });
+        if (!selectedEdit) return;
 
         button.disabled = true;
         try {
@@ -728,12 +752,12 @@
               'X-CSRF-Token': token,
               'Accept': 'application/json',
             },
-            body: JSON.stringify({ movement_time: selectedTime }),
+            body: JSON.stringify(selectedEdit),
           });
           const data = await response.json().catch(() => ({}));
 
           if (!response.ok) {
-            showNotice(data.error || 'No se pudo actualizar la hora del movimiento.', 'error');
+            showNotice(data.error || 'No se pudo actualizar el movimiento.', 'error');
             return;
           }
 
@@ -744,17 +768,23 @@
             const row = tableBody.querySelector(`[data-movement-row="true"][data-movement-id="${idValue}"]`);
             if (!row) return;
             row.dataset.movementOccurredAt = String(data.occurred_at_iso || row.dataset.movementOccurredAt || '');
+            row.dataset.movementReferenceDigits = String(data.reference_digits || '');
             const dateCell = row.querySelector('[data-movement-date-cell="true"]');
             if (dateCell && data.occurred_at_label) dateCell.textContent = String(data.occurred_at_label);
+            const referenceCell = row.querySelector('[data-movement-reference-cell="true"]');
+            if (referenceCell && Object.prototype.hasOwnProperty.call(data, 'reference_label')) {
+              referenceCell.textContent = String(data.reference_label || '-');
+            }
           });
 
           const currentRow = tableBody.querySelector(`[data-movement-row="true"][data-movement-id="${movementId}"]`);
           if (currentRow) currentRow.classList.add('bg-amber-50', 'ring-1', 'ring-inset', 'ring-amber-200');
-          button.dataset.currentTime = selectedTime;
+          button.dataset.currentTime = String(selectedEdit.movement_time || '');
+          button.dataset.currentReference = String(selectedEdit.movement_reference || '');
           sortRowsByDateDesc();
-          showNotice('Hora actualizada correctamente.', 'success');
+          showNotice('Hora y referencia actualizadas correctamente.', 'success');
         } catch (_error) {
-          showNotice('No se pudo actualizar la hora del movimiento.', 'error');
+          showNotice('No se pudo actualizar el movimiento.', 'error');
         } finally {
           button.disabled = false;
         }

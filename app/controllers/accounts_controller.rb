@@ -469,6 +469,19 @@ class AccountsController < ApplicationController
                          alert: "Indica una hora valida en formato HH:MM."
     end
 
+    raw_reference = params[:movement_reference].to_s.strip
+    updated_reference = raw_reference.presence
+
+    if @account.account_type == "bank_account" && updated_reference.present? && !valid_bank_reference?(updated_reference)
+      error_message = "La referencia debe tener exactamente 4 digitos."
+      if request.format.json?
+        return render json: { error: error_message }, status: :unprocessable_entity
+      end
+
+      return redirect_to edit_movement_time_account_path(@account, movement_id: @movement.id),
+                         alert: error_message
+    end
+
     base_time = @movement.occurred_at&.in_time_zone("America/Caracas") ||
                 @movement.created_at&.in_time_zone("America/Caracas") ||
                 Time.current.in_time_zone("America/Caracas")
@@ -478,7 +491,7 @@ class AccountsController < ApplicationController
 
     AccountMovement.transaction do
       updated_targets.each do |row|
-        row.update!(occurred_at: updated_occurred_at)
+        row.update!(occurred_at: updated_occurred_at, reference: updated_reference)
       end
     end
 
@@ -487,11 +500,13 @@ class AccountsController < ApplicationController
                       updated_ids: updated_targets.map(&:id),
                       occurred_at_iso: updated_occurred_at.in_time_zone("America/Caracas").iso8601,
                       occurred_at_label: movement_occurred_at_label(updated_occurred_at),
+                      reference_label: updated_reference.presence || "-",
+                      reference_digits: updated_reference.to_s.gsub(/\D/, ""),
                     }, status: :ok
     end
 
     redirect_to account_path(@account, movement_id: @movement.id),
-                notice: "Hora del movimiento actualizada correctamente."
+                notice: "Hora y referencia del movimiento actualizadas correctamente."
   rescue ActiveRecord::RecordInvalid => e
     if request.format.json?
       return render json: { error: e.record&.errors&.full_messages&.to_sentence.presence || e.message }, status: :unprocessable_entity

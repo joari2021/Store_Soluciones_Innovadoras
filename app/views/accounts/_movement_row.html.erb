@@ -17,7 +17,7 @@
   <td class="movement-col-type px-5 py-3 text-sm font-semibold text-slate-800"><%= movement.movement_kind_label %></td>
   <td class="px-5 py-3 text-xs text-slate-500" data-movement-date-cell="true"><%= l(movement.occurred_at.in_time_zone('Caracas'), format: :short) rescue movement.occurred_at.strftime('%d/%m/%Y %H:%M') %></td>
   <td class="movement-col-method px-5 py-3 text-xs text-slate-600"><%= movement.payment_method.present? ? movement.payment_method_label : '-' %></td>
-  <td class="px-5 py-3 text-xs text-slate-600"><%= movement_reference_value.presence || '-' %></td>
+  <td class="px-5 py-3 text-xs text-slate-600" data-movement-reference-cell="true"><%= movement_reference_value.presence || '-' %></td>
   <td class="px-5 py-3 text-sm text-slate-600"><%= account_movement_display_description(movement) %></td>
   <td class="px-5 py-3 text-right text-sm font-bold <%= amount_positive ? 'text-emerald-600' : 'text-red-600' %>"><%= amount_positive ? '+' : '-' %><%= format_money(signed_amount.abs, unit: @account.currency_symbol) %></td>
   <td class="px-5 py-3 text-right">
@@ -53,16 +53,17 @@
           <i data-lucide="eye" class="h-4 w-4"></i>
         <% end %>
       <% end %>
-      <% if current_user_admin? %>
+      <% if current_user_admin? && !manual_account_movement_editable?(movement) %>
         <button type="button"
                 class="js-icon-tooltip inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-700 shadow-sm transition-colors hover:bg-indigo-100 hover:text-indigo-800"
                 data-edit-time-toggle="true"
                 data-edit-time-url="<%= update_movement_time_account_path(@account, movement_id: movement.id) %>"
                 data-current-time="<%= movement.occurred_at.in_time_zone('America/Caracas').strftime('%H:%M') %>"
-                data-tooltip="Editar hora del movimiento"
+                data-current-reference="<%= movement_reference_value %>"
+                data-tooltip="Editar hora y referencia"
                 data-tooltip-side="left"
-                aria-label="Editar hora del movimiento">
-          <i data-lucide="clock-3" class="h-4 w-4"></i>
+                aria-label="Editar hora y referencia">
+          <i data-lucide="pencil-line" class="h-4 w-4"></i>
         </button>
       <% end %>
       <% if manual_account_movement_editable?(movement) %>
