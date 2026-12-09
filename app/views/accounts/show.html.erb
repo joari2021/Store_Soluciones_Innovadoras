@@ -59,7 +59,7 @@
       <p class="mt-2 text-2xl font-extrabold tracking-tight text-slate-800" data-account-current-balance="true"><%= format_money(@account.balance, unit: @account.currency_symbol) %></p>
       <% if @account.currency == 'VES' && @bcv_rate.present? && @bcv_rate.to_d.positive? %>
         <% usd_equivalent = @account.balance.to_d / @bcv_rate.to_d %>
-        <p class="mt-1 text-xs text-slate-500">Aprox. <%= format_money(usd_equivalent, unit: '$') %> (BCV)</p>
+        <p class="mt-1 text-xs text-slate-500" data-account-current-bcv-equivalent="true">Aprox. <%= format_money(usd_equivalent, unit: '$') %> (BCV)</p>
       <% end %>
       <p class="mt-4 text-xs font-bold uppercase tracking-wider text-slate-400">Estado</p>
       <span class="mt-2 inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-semibold <%= @account.active? ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600' %>">
@@ -733,12 +733,9 @@
         if (Date.now() - Number(pollingState.lastActionIntentAt || 0) < 1200) return;
 
         const rows = Array.from(verifyRoot.querySelectorAll('[data-movement-row="true"]'));
-        if (!rows.length) return;
-
         const ids = rows
           .map((row) => Number(row.dataset.movementId || 0))
           .filter((id) => Number.isInteger(id) && id > 0);
-        if (!ids.length) return;
 
         const query = new URLSearchParams();
         ids.forEach((id) => query.append('ids[]', String(id)));
@@ -750,6 +747,23 @@
           });
           const data = await response.json().catch(() => ({}));
           if (!response.ok || !data.success) return;
+
+          const balanceLabel = String(data.account_balance_label || '').trim();
+          if (balanceLabel) {
+            const balanceNode = verifyRoot.querySelector('[data-account-current-balance="true"]');
+            if (balanceNode && balanceNode.textContent !== balanceLabel) {
+              balanceNode.textContent = balanceLabel;
+            }
+          }
+
+          const bcvNode = verifyRoot.querySelector('[data-account-current-bcv-equivalent="true"]');
+          if (bcvNode) {
+            const bcvEquivalentLabel = String(data.account_bcv_equivalent_label || '').trim();
+            const nextBcvText = bcvEquivalentLabel ? `Aprox. ${bcvEquivalentLabel} (BCV)` : '';
+            if (bcvNode.textContent !== nextBcvText) {
+              bcvNode.textContent = nextBcvText;
+            }
+          }
 
           const latestMovementId = Number(data.latest_movement_id || 0);
           const highestVisibleMovementId = ids.reduce((acc, id) => (id > acc ? id : acc), 0);

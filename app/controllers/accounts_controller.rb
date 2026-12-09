@@ -545,7 +545,26 @@ class AccountsController < ApplicationController
   def movement_statuses
     movement_ids = Array(params[:ids]).map(&:to_i).select(&:positive?).uniq
     latest_movement_id = @account.account_movements.maximum(:id).to_i
-    return render json: { success: true, rows: {}, latest_movement_id: latest_movement_id }, status: :ok if movement_ids.blank?
+    account = @account.reload
+    account_balance = account.balance.to_d
+    account_balance_label = helpers.format_money(account_balance, unit: account.currency_symbol)
+    bcv_rate = TasaCambio.latest_value("Dolar BCV")
+    bcv_equivalent_label = nil
+
+    if account.currency == "VES" && bcv_rate.present? && bcv_rate.to_d.positive?
+      usd_equivalent = account_balance / bcv_rate.to_d
+      bcv_equivalent_label = helpers.format_money(usd_equivalent, unit: "$")
+    end
+
+    if movement_ids.blank?
+      return render json: {
+               success: true,
+               rows: {},
+               latest_movement_id: latest_movement_id,
+               account_balance_label: account_balance_label,
+               account_bcv_equivalent_label: bcv_equivalent_label,
+             }, status: :ok
+    end
 
     rows = @account.account_movements.where(id: movement_ids).each_with_object({}) do |movement, hash|
       reference_value = movement.reference.to_s.strip
@@ -560,7 +579,13 @@ class AccountsController < ApplicationController
       }
     end
 
-    render json: { success: true, rows: rows, latest_movement_id: latest_movement_id }, status: :ok
+    render json: {
+      success: true,
+      rows: rows,
+      latest_movement_id: latest_movement_id,
+      account_balance_label: account_balance_label,
+      account_bcv_equivalent_label: bcv_equivalent_label,
+    }, status: :ok
   end
 
   def verify_movements_by_range
