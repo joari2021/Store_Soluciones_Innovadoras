@@ -4,7 +4,8 @@
 <div class="space-y-6 fade-in"
      data-bank-verify-root="true"
   data-update-targets-url="<%= update_bank_movement_verification_accounts_path %>"
-  data-statuses-url="<%= bank_movement_verification_statuses_path %>">
+  data-statuses-url="<%= bank_movement_verification_statuses_path %>"
+  data-bulk-origin-url-template="/cuentas/movimientos-por-verificar/__IMPORT_ID__/verificar-origen-todos">
   <div class="rounded-3xl border border-sky-100 bg-gradient-to-r from-sky-50 via-white to-cyan-50 p-5 shadow-sm md:p-6">
     <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
       <div>
@@ -97,17 +98,33 @@
       <% @imports.each do |import| %>
         <% rows = import.bank_movement_verifications.sort_by { |row| [row.movement_date || Date.new(1970, 1, 1), row.row_index] } %>
         <% matched_count = rows.count { |row| row.match_status == "matched" } %>
-        <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <% rows_with_match = rows.select { |row| row.matched_account_movement.present? } %>
+        <% actionable_rows = rows_with_match.reject { |row| row.matched_account_movement.verified? && row.matched_account_movement.verified_source.to_s != 'bank_verification' } %>
+        <% all_actionable_verified = actionable_rows.present? && actionable_rows.all? { |row| row.matched_account_movement.verified? && row.matched_account_movement.verified_source.to_s == 'bank_verification' } %>
+        <% bulk_mode = all_actionable_verified ? 'unverify' : 'verify' %>
+        <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"
+                 data-import-section="true"
+                 data-import-id="<%= import.id %>">
           <header class="flex flex-col gap-3 border-b border-sky-100 bg-gradient-to-r from-sky-50 via-white to-cyan-50 px-5 py-4 md:flex-row md:items-center md:justify-between">
             <div>
               <p class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Archivo cargado</p>
               <h2 class="mt-1 text-base font-bold text-slate-800"><%= import.source_filename %></h2>
               <p class="mt-1 text-xs text-slate-500">Subido por <%= import.uploaded_by&.display_name.presence || import.uploaded_by&.username.presence || 'Usuario' %> · <%= import.created_at.strftime('%d/%m/%Y %H:%M') %> · <%= import.pages_count %> pagina(s)</p>
             </div>
-            <div class="flex flex-wrap gap-2 text-xs font-semibold">
-              <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1 text-sky-700 ring-1 ring-sky-100"><%= rows.size %> movimientos</span>
-              <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-emerald-700 ring-1 ring-emerald-100"><%= matched_count %> conciliados</span>
-              <span class="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-amber-700 ring-1 ring-amber-100"><%= rows.size - matched_count %> por revisar</span>
+            <div class="flex flex-col items-start gap-2 md:items-end">
+              <button type="button"
+                      class="inline-flex items-center justify-center rounded-xl border border-fuchsia-300 bg-fuchsia-50 px-4 py-2 text-xs font-semibold text-fuchsia-700 shadow-sm transition-colors hover:bg-fuchsia-100 disabled:cursor-not-allowed disabled:opacity-50"
+                      data-toggle-import-origin-bulk="true"
+                      data-import-id="<%= import.id %>"
+                      data-bulk-mode="<%= bulk_mode %>"
+                      <%= 'disabled' if actionable_rows.blank? %>>
+                <%= bulk_mode == 'unverify' ? 'Desmarcar todo' : 'Marcar todo' %>
+              </button>
+              <div class="flex flex-wrap gap-2 text-xs font-semibold">
+                <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1 text-sky-700 ring-1 ring-sky-100"><%= rows.size %> movimientos</span>
+                <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-emerald-700 ring-1 ring-emerald-100"><%= matched_count %> conciliados</span>
+                <span class="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-amber-700 ring-1 ring-amber-100"><%= rows.size - matched_count %> por revisar</span>
+              </div>
             </div>
           </header>
           <div class="overflow-x-auto">
@@ -153,6 +170,7 @@
                   <tr class="transition-all duration-150 <%= row_color_class %>"
                       data-bank-verification-row="true"
                       data-row-state="<%= row_state %>"
+                      data-import-id="<%= import.id %>"
                       data-verification-id="<%= row.id %>">
                     <td class="px-4 py-3 whitespace-nowrap text-center text-xs font-semibold text-slate-500"><%= idx + 1 %></td>
                     <td class="px-4 py-3 whitespace-nowrap font-semibold text-slate-700"><%= row.movement_date.strftime('%d/%m/%Y') %></td>
@@ -230,6 +248,7 @@
       const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
       const updateTargetsUrl = String(root.dataset.updateTargetsUrl || '').trim();
       const statusesUrl = String(root.dataset.statusesUrl || '').trim();
+      const bulkOriginUrlTemplate = String(root.dataset.bulkOriginUrlTemplate || '').trim();
       const uploadForm = root.querySelector('[data-bank-verify-upload-form="true"]');
       const uploadInput = root.querySelector('[data-bank-verify-upload-input="true"]');
       const hiddenInputsContainer = root.querySelector('[data-selected-target-hidden-inputs="true"]');
@@ -403,6 +422,34 @@
         if (icon) icon.classList.toggle('fill-current', verifiedOrigin);
       };
 
+      const endpointForBulkImport = (importId) => {
+        if (!bulkOriginUrlTemplate || !importId) return '';
+        return bulkOriginUrlTemplate.replace('__IMPORT_ID__', String(importId));
+      };
+
+      const refreshImportBulkButtons = () => {
+        const sections = Array.from(root.querySelectorAll('[data-import-section="true"]'));
+        sections.forEach((section) => {
+          const button = section.querySelector('[data-toggle-import-origin-bulk="true"]');
+          if (!button) return;
+
+          const rowButtons = Array.from(section.querySelectorAll('[data-verify-origin="true"]'));
+          const actionableButtons = rowButtons.filter((rowButton) => String(rowButton.dataset.originLocked || 'false') !== 'true');
+
+          if (!actionableButtons.length) {
+            button.disabled = true;
+            button.dataset.bulkMode = 'verify';
+            button.textContent = 'Sin pendientes';
+            return;
+          }
+
+          const allVerified = actionableButtons.every((rowButton) => String(rowButton.dataset.verifiedOrigin || 'false') === 'true');
+          button.disabled = false;
+          button.dataset.bulkMode = allVerified ? 'unverify' : 'verify';
+          button.textContent = allVerified ? 'Desmarcar todo' : 'Marcar todo';
+        });
+      };
+
       const pollMovementStatuses = async () => {
         if (!statusesUrl) return;
         if (originToggleInFlight) return;
@@ -443,6 +490,7 @@
               originLocked: Boolean(rowData.locked_for_origin_toggle),
             });
           });
+          refreshImportBulkButtons();
         } catch (_error) {
           // Silent polling failure: do not disturb user workflows.
         }
@@ -540,6 +588,7 @@
         const currentlyVerifiedOrigin = String(button.dataset.verifiedOrigin || 'false') === 'true';
         const nextVerified = !currentlyVerifiedOrigin;
         const row = button.closest('[data-bank-verification-row="true"]');
+        const parentSection = button.closest('[data-import-section="true"]');
 
         originToggleInFlight = true;
         suppressPollingUntil = Date.now() + 5000;
@@ -568,6 +617,7 @@
           const rowState = String(data.row_state || (verifiedOrigin ? 'verified_origin' : 'pending'));
           applyOriginButtonState(button, { verifiedOrigin: verifiedOrigin, originLocked: false });
           applyRowStateToElement(row, rowState);
+          if (parentSection) refreshImportBulkButtons();
           showNotice(verifiedOrigin ? 'Movimiento marcado en origen correctamente.' : 'Movimiento desmarcado en origen correctamente.', 'success');
         } catch (_error) {
           showNotice('No se pudo actualizar la verificacion en origen.', 'error');
@@ -576,6 +626,78 @@
           originToggleInFlight = false;
         }
       });
+
+      root.addEventListener('click', async (event) => {
+        const bulkButton = event.target.closest('[data-toggle-import-origin-bulk="true"]');
+        if (!bulkButton) return;
+
+        if (bulkButton.disabled) return;
+
+        const importId = String(bulkButton.dataset.importId || '').trim();
+        const endpoint = endpointForBulkImport(importId);
+        if (!endpoint) return;
+
+        const mode = String(bulkButton.dataset.bulkMode || 'verify');
+        const nextVerified = mode !== 'unverify';
+
+        originToggleInFlight = true;
+        suppressPollingUntil = Date.now() + 5000;
+        bulkButton.disabled = true;
+
+        try {
+          const response = await fetch(endpoint, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': csrfToken,
+              'Accept': 'application/json',
+            },
+            body: JSON.stringify({ verified: nextVerified }),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.success) {
+            showNotice(data.error || 'No se pudo actualizar el lote de movimientos.', 'error');
+            return;
+          }
+
+          const section = bulkButton.closest('[data-import-section="true"]');
+          const payload = data.rows || {};
+          if (section) {
+            const rows = Array.from(section.querySelectorAll('[data-bank-verification-row="true"]'));
+            rows.forEach((row) => {
+              const rowId = String(row.dataset.verificationId || '');
+              const rowData = payload[rowId] || payload[Number(rowId)];
+              if (!rowData) return;
+
+              const rowState = String(rowData.row_state || 'pending');
+              applyRowStateToElement(row, rowState);
+
+              const starButton = row.querySelector('[data-verify-origin="true"]');
+              if (!starButton) return;
+              applyOriginButtonState(starButton, {
+                verifiedOrigin: Boolean(rowData.verified_origin),
+                originLocked: Boolean(rowData.locked_for_origin_toggle),
+              });
+            });
+          }
+
+          refreshImportBulkButtons();
+          const updatedCount = Number(data.updated_count || 0);
+          const skippedCount = Number(data.skipped_count || 0);
+          if (nextVerified) {
+            showNotice(`Movimientos marcados: ${updatedCount}. Omitidos: ${skippedCount}.`, 'success');
+          } else {
+            showNotice(`Movimientos desmarcados: ${updatedCount}. Omitidos: ${skippedCount}.`, 'success');
+          }
+        } catch (_error) {
+          showNotice('No se pudo actualizar el lote de movimientos.', 'error');
+        } finally {
+          originToggleInFlight = false;
+          refreshImportBulkButtons();
+        }
+      });
+
+      refreshImportBulkButtons();
 
       window.setInterval(() => {
         pollMovementStatuses();

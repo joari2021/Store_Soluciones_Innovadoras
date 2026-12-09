@@ -81,6 +81,7 @@ Rails.application.routes.draw do
   delete "cuentas/movimientos-por-verificar", to: "bank_movement_verifications#destroy_all"
   patch "cuentas/movimientos-por-verificar/cuentas", to: "bank_movement_verifications#update_target_accounts", as: :update_bank_movement_verification_accounts
   get "cuentas/movimientos-por-verificar/estado", to: "bank_movement_verifications#statuses", as: :bank_movement_verification_statuses
+  patch "cuentas/movimientos-por-verificar/:import_id/verificar-origen-todos", to: "bank_movement_verifications#verify_origin_all", as: :verify_origin_all_bank_movement_verifications
   patch "cuentas/movimientos-por-verificar/:id/verificar-origen", to: "bank_movement_verifications#verify_origin", as: :verify_origin_bank_movement_verification
   resources :accounts, path: "cuentas" do
     member do

@@ -242,7 +242,7 @@
               <button type="button"
                     class="inline-flex cursor-pointer items-center justify-center w-fit rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-700 shadow-sm transition-colors hover:bg-amber-100"
                     data-verify-range-trigger="true">
-                Verificar movimientos
+                Verificar/Desverificar movimientos
               </button>
             <% end %>
           </div>
@@ -552,6 +552,34 @@
       const endpointForToggle = (movementId) => `/cuentas/${accountId}/movimientos/${movementId}/toggle-verified`;
       const endpointForRange = () => `/cuentas/${accountId}/movimientos/verificar-por-rango`;
 
+      const parseFilterDate = (value) => {
+        const normalized = String(value || '').trim();
+        const match = normalized.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+        if (!match) return null;
+        const day = Number(match[1]);
+        const month = Number(match[2]);
+        const year = Number(match[3]);
+        if (!Number.isInteger(day) || !Number.isInteger(month) || !Number.isInteger(year)) return null;
+        return new Date(Date.UTC(year, month - 1, day));
+      };
+
+      const rowsInRange = (fromValue, toValue) => {
+        const fromDate = parseFilterDate(fromValue);
+        const toDate = parseFilterDate(toValue);
+        if (!fromDate || !toDate) return [];
+
+        const start = fromDate <= toDate ? fromDate : toDate;
+        const finish = fromDate <= toDate ? toDate : fromDate;
+
+        const rows = Array.from(verifyRoot.querySelectorAll('[data-movement-row="true"]'));
+        return rows.filter((row) => {
+          const occurredAt = new Date(String(row.dataset.movementOccurredAt || ''));
+          if (Number.isNaN(occurredAt.getTime())) return false;
+          const occurredDate = new Date(Date.UTC(occurredAt.getUTCFullYear(), occurredAt.getUTCMonth(), occurredAt.getUTCDate()));
+          return occurredDate >= start && occurredDate <= finish;
+        });
+      };
+
       const showNotice = (message, kind = 'success') => {
         if (window.Swal?.fire) {
           window.Swal.fire({
@@ -643,6 +671,15 @@
           return;
         }
 
+        const targetRows = rowsInRange(fromValue, toValue);
+        if (!targetRows.length) {
+          showNotice('No hay movimientos dentro del rango seleccionado.', 'warning');
+          return;
+        }
+
+        const shouldUnverify = targetRows.every((row) => String(row.dataset.movementVerified || 'false') === 'true');
+        const nextVerified = !shouldUnverify;
+
         verifyRangeButton.disabled = true;
         try {
           const response = await fetch(endpointForRange(), {
@@ -652,22 +689,24 @@
               'X-CSRF-Token': token,
               'Accept': 'application/json',
             },
-            body: JSON.stringify({ fecha_desde: fromValue, fecha_hasta: toValue }),
+            body: JSON.stringify({ fecha_desde: fromValue, fecha_hasta: toValue, verified: nextVerified }),
           });
           const data = await response.json().catch(() => ({}));
           if (!response.ok) {
-            showNotice(data.error || 'No se pudieron verificar los movimientos.', 'error');
+            showNotice(data.error || 'No se pudo actualizar la verificacion en rango.', 'error');
             return;
           }
 
-          verifyRoot.querySelectorAll('[data-verify-toggle="true"]').forEach((button) => {
-            applyVerifiedState(button, true, 'manual');
+          targetRows.forEach((row) => {
+            const button = row.querySelector('[data-verify-toggle="true"]');
+            if (!button) return;
+            applyVerifiedState(button, nextVerified, nextVerified ? 'manual' : '');
           });
 
           const count = Number(data.updated_count || 0);
-          showNotice(`Movimientos verificados en rango: ${count}.`, 'success');
+          showNotice(nextVerified ? `Movimientos verificados en rango: ${count}.` : `Movimientos desverificados en rango: ${count}.`, 'success');
         } catch (_error) {
-          showNotice('No se pudieron verificar los movimientos.', 'error');
+          showNotice('No se pudo actualizar la verificacion en rango.', 'error');
         } finally {
           verifyRangeButton.disabled = false;
         }

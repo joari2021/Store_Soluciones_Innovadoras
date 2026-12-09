@@ -561,14 +561,25 @@ class AccountsController < ApplicationController
       occurred_at: from_date.in_time_zone("America/Caracas").beginning_of_day..to_date.in_time_zone("America/Caracas").end_of_day,
     )
 
-    updated_count = scope.where(verified: false).update_all(
-      verified: true,
-      verified_source: "manual",
-      updated_at: Time.current,
-    )
+    requested_verified = ActiveModel::Type::Boolean.new.cast(params.fetch(:verified, true))
+
+    updated_count = if requested_verified
+      scope.where(verified: false).update_all(
+        verified: true,
+        verified_source: "manual",
+        updated_at: Time.current,
+      )
+    else
+      scope.where(verified: true).update_all(
+        verified: false,
+        verified_source: nil,
+        updated_at: Time.current,
+      )
+    end
 
     render json: {
       updated_count: updated_count,
+      requested_verified: requested_verified,
       from: from_date.strftime("%d-%m-%Y"),
       to: to_date.strftime("%d-%m-%Y"),
     }, status: :ok

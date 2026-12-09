@@ -1,7 +1,7 @@
 class BankMovementVerificationsController < ApplicationController
   before_action :require_business
   before_action -> { require_module_access!(:accounts) }
-  before_action :ensure_can_upload_movements!, only: %i[create destroy_all update_target_accounts verify_origin]
+  before_action :ensure_can_upload_movements!, only: %i[create destroy_all update_target_accounts verify_origin verify_origin_all]
 
   def index
     @imports = BankMovementImport
@@ -162,6 +162,78 @@ class BankMovementVerificationsController < ApplicationController
       verified_origin: movement.verified? && movement.verified_source.to_s == "bank_verification",
       locked_for_origin_toggle: false,
       row_state: movement_row_state_for(movement),
+    }, status: :ok
+  rescue StandardError => e
+    render json: { success: false, error: e.message }, status: :unprocessable_entity
+  end
+
+  def verify_origin_all
+    import = BankMovementImport.find_by(id: params[:import_id])
+    return render json: { success: false, error: "No se encontro la carga seleccionada." }, status: :not_found if import.blank?
+
+    requested_verified = ActiveModel::Type::Boolean.new.cast(params.fetch(:verified, true))
+
+    verifications = import.bank_movement_verifications.includes(:matched_account_movement)
+
+    movement_by_verification_id = {}
+    matched_movements = []
+    verifications.each do |verification|
+      movement = verification.matched_account_movement
+      next if movement.blank?
+
+      movement_by_verification_id[verification.id] = movement
+      matched_movements << movement
+    end
+
+    unique_movements = matched_movements.uniq(&:id)
+
+    locked_movements = unique_movements.select do |movement|
+      movement.verified? && movement.verified_source.to_s != "bank_verification"
+    end
+    locked_ids = locked_movements.map(&:id)
+
+    updated_count = 0
+    skipped_count = 0
+
+    if requested_verified
+      updatable_ids = unique_movements.reject { |movement| locked_ids.include?(movement.id) || movement.verified? }.map(&:id)
+      skipped_count = unique_movements.size - updatable_ids.size
+      if updatable_ids.present?
+        updated_count = AccountMovement.where(id: updatable_ids).update_all(
+          verified: true,
+          verified_source: "bank_verification",
+          updated_at: Time.current,
+        )
+      end
+    else
+      updatable_ids = unique_movements.select { |movement| movement.verified? && movement.verified_source.to_s == "bank_verification" }.map(&:id)
+      skipped_count = unique_movements.size - updatable_ids.size
+      if updatable_ids.present?
+        updated_count = AccountMovement.where(id: updatable_ids).update_all(
+          verified: false,
+          verified_source: nil,
+          updated_at: Time.current,
+        )
+      end
+    end
+
+    refreshed_movements = AccountMovement.where(id: unique_movements.map(&:id)).index_by(&:id)
+    rows = verifications.each_with_object({}) do |verification, hash|
+      movement = movement_by_verification_id[verification.id]
+      row_state = movement_row_state_for(refreshed_movements[movement&.id])
+      hash[verification.id] = {
+        row_state: row_state,
+        verified_origin: row_state == "verified_origin",
+        locked_for_origin_toggle: row_state == "verified_manual",
+      }
+    end
+
+    render json: {
+      success: true,
+      updated_count: updated_count,
+      skipped_count: skipped_count,
+      requested_verified: requested_verified,
+      rows: rows,
     }, status: :ok
   rescue StandardError => e
     render json: { success: false, error: e.message }, status: :unprocessable_entity
