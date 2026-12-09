@@ -24,11 +24,21 @@
     <div class="inline-flex items-center justify-end gap-2">
       <% if can_verify %>
         <% movement_verified = movement.respond_to?(:verified) && movement.verified? %>
+        <% verified_source = movement.respond_to?(:verified_source) ? movement.verified_source.to_s : '' %>
+        <% source_from_verification = verified_source == 'bank_verification' %>
+        <% verified_classes = if movement_verified && source_from_verification
+              'border-fuchsia-400 bg-fuchsia-100 text-fuchsia-700 hover:bg-fuchsia-200'
+            elsif movement_verified
+              'border-amber-400 bg-amber-100 text-amber-700 hover:bg-amber-200'
+            else
+              'border-slate-300 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-700'
+            end %>
         <button type="button"
-                class="js-icon-tooltip inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border shadow-sm transition-colors <%= movement_verified ? 'border-amber-400 bg-amber-100 text-amber-700 hover:bg-amber-200' : 'border-slate-300 bg-white text-slate-500 hover:bg-slate-100 hover:text-slate-700' %>"
+                class="js-icon-tooltip inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border shadow-sm transition-colors <%= verified_classes %>"
                 data-verify-toggle="true"
                 data-movement-id="<%= movement.id %>"
                 data-verified="<%= movement_verified ? 'true' : 'false' %>"
+                data-verified-source="<%= verified_source %>"
                 data-tooltip="<%= movement_verified ? 'Quitar verificado' : 'Marcar verificado' %>"
                 data-tooltip-side="left"
                 aria-label="<%= movement_verified ? 'Quitar verificado' : 'Marcar verificado' %>">

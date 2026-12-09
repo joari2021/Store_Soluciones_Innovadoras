@@ -1,4 +1,9 @@
-<div class="space-y-6 fade-in">
+<% available_target_accounts = Array(@bank_accounts_for_targets) %>
+<% selected_target_ids = Array(@target_account_ids).map(&:to_i) %>
+<% selected_target_accounts = available_target_accounts.select { |row| selected_target_ids.include?(row[:id].to_i) } %>
+<div class="space-y-6 fade-in"
+     data-bank-verify-root="true"
+     data-update-targets-url="<%= update_bank_movement_verification_accounts_path %>">
   <div class="rounded-3xl border border-sky-100 bg-gradient-to-r from-sky-50 via-white to-cyan-50 p-5 shadow-sm md:p-6">
     <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
       <div>
@@ -8,11 +13,46 @@
         </span>
         <h1 class="mt-3 text-3xl font-extrabold tracking-tight text-slate-800 md:text-4xl">Movimientos por Verificar</h1>
         <p class="mt-2 max-w-3xl text-sm leading-6 text-slate-600 md:text-base">Esta vista es global para todos los negocios. Aqui se cargan estados de cuenta en Excel y se comparan automaticamente con los movimientos registrados en el sistema.</p>
+        <% if current_user_admin? %>
+          <div class="mt-4 max-w-md rounded-2xl border border-slate-200 bg-white/80 p-3 shadow-sm">
+            <div class="flex items-center justify-between gap-2">
+              <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Cuentas predeterminadas</p>
+              <button type="button"
+                      class="inline-flex items-center gap-1 rounded-lg border border-fuchsia-200 bg-fuchsia-50 px-2.5 py-1 text-[11px] font-semibold text-fuchsia-700 hover:bg-fuchsia-100"
+                      data-open-target-accounts="true">
+                <i data-lucide="plus" class="h-3.5 w-3.5"></i>
+                Anexar cuentas a verificar
+              </button>
+            </div>
+            <div class="mt-2 max-h-24 overflow-y-auto rounded-lg border border-slate-100 bg-white px-2 py-1.5">
+              <ul class="space-y-1 text-xs text-slate-600" data-selected-target-accounts-list="true">
+                <% if selected_target_accounts.present? %>
+                  <% selected_target_accounts.each do |account_row| %>
+                    <li data-target-account-row="true" data-account-id="<%= account_row[:id] %>"><%= account_row[:label] %></li>
+                  <% end %>
+                <% else %>
+                  <li data-no-target-accounts="true" class="text-slate-400">No hay cuentas predeterminadas configuradas.</li>
+                <% end %>
+              </ul>
+            </div>
+          </div>
+        <% end %>
       </div>
       <div class="w-full md:w-auto">
         <% if current_user_admin? %>
           <div class="inline-flex w-full flex-col gap-2 md:w-auto">
-            <%= form_with url: bank_movement_verifications_path, method: :post, local: true, multipart: true, class: "inline-flex w-full flex-col gap-2 md:w-auto" do |f| %>
+            <%= form_with url: bank_movement_verifications_path,
+                          method: :post,
+                          local: true,
+                          multipart: true,
+                          class: "inline-flex w-full flex-col gap-2 md:w-auto",
+                          html: {
+                            data: {
+                              bank_verify_upload_form: "true",
+                              default_target_accounts: selected_target_accounts.to_json,
+                            },
+                          } do |f| %>
+              <div data-selected-target-hidden-inputs="true"></div>
               <label class="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-slate-200 transition-all hover:bg-slate-800 active:scale-95">
                 <i data-lucide="upload" class="h-4 w-4"></i>
                 Cargar movimientos bancarios (Excel)
@@ -20,7 +60,7 @@
                                  accept: ".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv",
                                  name: "bank_movement_import[source_file]",
                                  class: "hidden",
-                                 onchange: "this.form.submit()" %>
+                                 data: { bank_verify_upload_input: "true" } %>
               </label>
             <% end %>
             <%= link_to bank_movement_verifications_path,
@@ -79,6 +119,7 @@
                   <th class="px-4 py-3 text-right">Monto</th>
                   <th class="px-4 py-3">Estado</th>
                   <th class="px-4 py-3">Movimiento del sistema</th>
+                  <th class="px-4 py-3 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -93,7 +134,9 @@
                   <% amount_abs_value = amount_value.abs %>
                   <% amount_sign = amount_value.negative? ? '-' : '+' %>
                   <% amount_class = amount_value.negative? ? 'text-rose-700' : 'text-emerald-700' %>
-                  <tr class="transition-all duration-150 hover:bg-slate-50/70">
+                    <tr class="transition-all duration-150 hover:bg-slate-50/70"
+                      data-bank-verification-row="true"
+                      data-verification-id="<%= row.id %>">
                     <td class="px-4 py-3 whitespace-nowrap font-semibold text-slate-700"><%= row.movement_date.strftime('%d/%m/%Y') %></td>
                     <td class="px-4 py-3 min-w-[22rem] text-slate-700"><%= row.description %></td>
                     <td class="px-4 py-3 whitespace-nowrap text-slate-600"><%= row.reference.presence || '-' %></td>
@@ -116,6 +159,23 @@
                         <p class="text-xs text-slate-500"><%= row.match_note.presence || 'Sin coincidencia automatica.' %></p>
                       <% end %>
                     </td>
+                    <td class="px-4 py-3 text-right">
+                      <% if matched_movement.present? %>
+                        <% source_origin = matched_movement.verified? && matched_movement.verified_source.to_s == 'bank_verification' %>
+                        <button type="button"
+                                class="js-icon-tooltip inline-flex h-8 w-8 items-center justify-center rounded-lg border shadow-sm transition-colors <%= source_origin ? 'border-fuchsia-400 bg-fuchsia-100 text-fuchsia-700 hover:bg-fuchsia-200' : 'border-fuchsia-300 bg-white text-fuchsia-600 hover:bg-fuchsia-50' %>"
+                                data-verify-origin="true"
+                                data-verify-origin-url="<%= verify_origin_bank_movement_verification_path(row) %>"
+                                data-verified-origin="<%= source_origin ? 'true' : 'false' %>"
+                                data-tooltip="<%= source_origin ? 'Movimiento verificado en origen' : 'Verificar movimiento en origen' %>"
+                                data-tooltip-side="left"
+                                aria-label="<%= source_origin ? 'Movimiento verificado en origen' : 'Verificar movimiento en origen' %>">
+                          <i data-lucide="star" class="h-4 w-4 <%= source_origin ? 'fill-current' : '' %>"></i>
+                        </button>
+                      <% else %>
+                        <span class="text-xs text-slate-400">-</span>
+                      <% end %>
+                    </td>
                   </tr>
                 <% end %>
               </tbody>
@@ -126,3 +186,251 @@
     </div>
   <% end %>
 </div>
+
+<% if current_user_admin? %>
+  <script>
+    (() => {
+      const root = document.querySelector('[data-bank-verify-root="true"]');
+      if (!root) return;
+      if (root.dataset.bankVerifyBound === 'true') return;
+      root.dataset.bankVerifyBound = 'true';
+
+      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+      const updateTargetsUrl = String(root.dataset.updateTargetsUrl || '').trim();
+      const uploadForm = root.querySelector('[data-bank-verify-upload-form="true"]');
+      const uploadInput = root.querySelector('[data-bank-verify-upload-input="true"]');
+      const hiddenInputsContainer = root.querySelector('[data-selected-target-hidden-inputs="true"]');
+      const listContainer = root.querySelector('[data-selected-target-accounts-list="true"]');
+      const configureButton = root.querySelector('[data-open-target-accounts="true"]');
+
+      const showNotice = (message, kind = 'success') => {
+        if (window.Swal?.fire) {
+          window.Swal.fire({
+            toast: true,
+            position: 'top-end',
+            icon: kind,
+            title: message,
+            showConfirmButton: false,
+            timer: 2500,
+            timerProgressBar: true,
+          });
+          return;
+        }
+        window.alert(message);
+      };
+
+      const parseDefaultAccounts = () => {
+        if (!uploadForm) return [];
+        try {
+          const parsed = JSON.parse(String(uploadForm.dataset.defaultTargetAccounts || '[]'));
+          if (!Array.isArray(parsed)) return [];
+          return parsed
+            .map((row) => ({ id: Number(row.id), label: String(row.label || '') }))
+            .filter((row) => Number.isInteger(row.id) && row.id > 0);
+        } catch (_error) {
+          return [];
+        }
+      };
+
+      const parseAllAccounts = () => {
+        const accounts = <%= raw(available_target_accounts.to_json) %>;
+        if (!Array.isArray(accounts)) return [];
+        return accounts
+          .map((row) => ({ id: Number(row.id), label: String(row.label || '') }))
+          .filter((row) => Number.isInteger(row.id) && row.id > 0);
+      };
+
+      const renderSelectedTargetAccounts = (accounts) => {
+        if (!listContainer) return;
+        listContainer.innerHTML = '';
+
+        if (!accounts.length) {
+          const li = document.createElement('li');
+          li.dataset.noTargetAccounts = 'true';
+          li.className = 'text-slate-400';
+          li.textContent = 'No hay cuentas predeterminadas configuradas.';
+          listContainer.appendChild(li);
+          return;
+        }
+
+        accounts.forEach((account) => {
+          const li = document.createElement('li');
+          li.dataset.targetAccountRow = 'true';
+          li.dataset.accountId = String(account.id);
+          li.textContent = account.label;
+          listContainer.appendChild(li);
+        });
+      };
+
+      const setUploadSelectedAccounts = (accountIds) => {
+        if (!hiddenInputsContainer) return;
+        hiddenInputsContainer.innerHTML = '';
+        accountIds.forEach((id) => {
+          const input = document.createElement('input');
+          input.type = 'hidden';
+          input.name = 'selected_account_ids[]';
+          input.value = String(id);
+          hiddenInputsContainer.appendChild(input);
+        });
+      };
+
+      const askForAccounts = async ({ title, options, preselectedIds }) => {
+        const normalizedPreselected = Array.from(new Set((preselectedIds || []).map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)));
+        if (!window.Swal?.fire) {
+          return normalizedPreselected;
+        }
+
+        const escapeHtml = (value) => String(value || '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+
+        const html = options.map((account) => {
+          const checked = normalizedPreselected.includes(account.id) ? 'checked' : '';
+          return `<label class="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-slate-50"><input type="checkbox" value="${account.id}" ${checked} class="h-4 w-4 rounded border-slate-300 text-fuchsia-600 focus:ring-fuchsia-400" /><span class="text-sm text-slate-700">${escapeHtml(account.label)}</span></label>`;
+        }).join('');
+
+        const result = await window.Swal.fire({
+          title,
+          html: `<div id="bank-verify-account-picker" class="max-h-64 space-y-1 overflow-y-auto text-left">${html}</div>`,
+          showCancelButton: true,
+          confirmButtonText: 'Aceptar',
+          cancelButtonText: 'Cancelar',
+          focusConfirm: false,
+          heightAuto: false,
+          preConfirm: () => {
+            const container = document.getElementById('bank-verify-account-picker');
+            if (!container) return [];
+            const checked = Array.from(container.querySelectorAll('input[type="checkbox"]:checked'))
+              .map((input) => Number(input.value))
+              .filter((id) => Number.isInteger(id) && id > 0);
+            if (!checked.length) {
+              window.Swal.showValidationMessage('Selecciona al menos una cuenta.');
+              return null;
+            }
+            return checked;
+          },
+        });
+
+        if (!result.isConfirmed || !Array.isArray(result.value)) return null;
+        return result.value;
+      };
+
+      if (configureButton) {
+        configureButton.addEventListener('click', async () => {
+          if (!updateTargetsUrl) return;
+
+          const allAccounts = parseAllAccounts();
+          if (!allAccounts.length) {
+            showNotice('No hay cuentas bancarias disponibles para configurar.', 'warning');
+            return;
+          }
+
+          const currentDefaults = parseDefaultAccounts();
+          const selected = await askForAccounts({
+            title: 'Selecciona cuentas a verificar',
+            options: allAccounts,
+            preselectedIds: currentDefaults.map((row) => row.id),
+          });
+          if (!selected) return;
+
+          configureButton.disabled = true;
+          try {
+            const response = await fetch(updateTargetsUrl, {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': csrfToken,
+                'Accept': 'application/json',
+              },
+              body: JSON.stringify({ account_ids: selected }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.success) {
+              showNotice(data.error || 'No se pudieron guardar las cuentas predeterminadas.', 'error');
+              return;
+            }
+
+            const selectedSet = new Set((data.selected_account_ids || []).map((id) => Number(id)));
+            const updatedDefaults = allAccounts.filter((row) => selectedSet.has(row.id));
+            if (uploadForm) uploadForm.dataset.defaultTargetAccounts = JSON.stringify(updatedDefaults);
+            renderSelectedTargetAccounts(updatedDefaults);
+            showNotice('Cuentas predeterminadas guardadas correctamente.', 'success');
+          } catch (_error) {
+            showNotice('No se pudieron guardar las cuentas predeterminadas.', 'error');
+          } finally {
+            configureButton.disabled = false;
+          }
+        });
+      }
+
+      if (uploadInput && uploadForm) {
+        uploadInput.addEventListener('change', async () => {
+          const hasFile = uploadInput.files && uploadInput.files.length > 0;
+          if (!hasFile) return;
+
+          const defaultAccounts = parseDefaultAccounts();
+          if (!defaultAccounts.length) {
+            showNotice('Debes establecer al menos una cuenta predeterminada antes de cargar el Excel.', 'warning');
+            uploadInput.value = '';
+            return;
+          }
+
+          const selectedForImport = await askForAccounts({
+            title: 'Selecciona cuentas para esta carga',
+            options: defaultAccounts,
+            preselectedIds: defaultAccounts.map((row) => row.id),
+          });
+
+          if (!selectedForImport || !selectedForImport.length) {
+            uploadInput.value = '';
+            return;
+          }
+
+          setUploadSelectedAccounts(selectedForImport);
+          uploadForm.submit();
+        });
+      }
+
+      root.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-verify-origin="true"]');
+        if (!button) return;
+
+        const endpoint = String(button.dataset.verifyOriginUrl || '').trim();
+        if (!endpoint) return;
+
+        button.disabled = true;
+        try {
+          const response = await fetch(endpoint, {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': csrfToken,
+              'Accept': 'application/json',
+            },
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.success) {
+            showNotice(data.error || 'No se pudo verificar el movimiento en origen.', 'error');
+            return;
+          }
+
+          button.dataset.verifiedOrigin = 'true';
+          button.dataset.tooltip = 'Movimiento verificado en origen';
+          button.setAttribute('aria-label', 'Movimiento verificado en origen');
+          button.classList.remove('border-fuchsia-300', 'bg-white', 'text-fuchsia-600', 'hover:bg-fuchsia-50');
+          button.classList.add('border-fuchsia-400', 'bg-fuchsia-100', 'text-fuchsia-700', 'hover:bg-fuchsia-200');
+          const icon = button.querySelector('[data-lucide="star"]');
+          if (icon) icon.classList.add('fill-current');
+          showNotice('Movimiento marcado en origen correctamente.', 'success');
+        } catch (_error) {
+          showNotice('No se pudo verificar el movimiento en origen.', 'error');
+        } finally {
+          button.disabled = false;
+        }
+      });
+    })();
+  </script>
+<% end %>

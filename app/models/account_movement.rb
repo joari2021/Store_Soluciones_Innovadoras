@@ -14,6 +14,11 @@ class AccountMovement < ApplicationRecord
     "settlement" => "Liquidacion",
   }.freeze
 
+  VERIFIED_SOURCES = {
+    "manual" => "Manual",
+    "bank_verification" => "Movimientos por verificar",
+  }.freeze
+
   belongs_to :account
   belongs_to :account_settlement, optional: true
   belongs_to :cambio_efectivo, optional: true
@@ -24,6 +29,7 @@ class AccountMovement < ApplicationRecord
   validates :amount, presence: true, numericality: { greater_than: 0 }
   validates :occurred_at, presence: true
   validates :payment_method, inclusion: { in: PAYMENT_METHODS.keys }, allow_blank: true
+  validates :verified_source, inclusion: { in: VERIFIED_SOURCES.keys }, allow_blank: true
   validate :payment_method_rules
   validate :reference_format_rules
 

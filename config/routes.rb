@@ -79,6 +79,8 @@ Rails.application.routes.draw do
   get "cuentas/movimientos-por-verificar", to: "bank_movement_verifications#index", as: :bank_movement_verifications
   post "cuentas/movimientos-por-verificar", to: "bank_movement_verifications#create"
   delete "cuentas/movimientos-por-verificar", to: "bank_movement_verifications#destroy_all"
+  patch "cuentas/movimientos-por-verificar/cuentas", to: "bank_movement_verifications#update_target_accounts", as: :update_bank_movement_verification_accounts
+  patch "cuentas/movimientos-por-verificar/:id/verificar-origen", to: "bank_movement_verifications#verify_origin", as: :verify_origin_bank_movement_verification
   resources :accounts, path: "cuentas" do
     member do
       patch "movimientos/verificar-por-rango", action: :verify_movements_by_range, as: :verify_movements_by_range

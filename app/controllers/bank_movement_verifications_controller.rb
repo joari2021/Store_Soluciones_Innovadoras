@@ -1,7 +1,7 @@
 class BankMovementVerificationsController < ApplicationController
   before_action :require_business
   before_action -> { require_module_access!(:accounts) }
-  before_action :ensure_can_upload_movements!, only: %i[create destroy_all]
+  before_action :ensure_can_upload_movements!, only: %i[create destroy_all update_target_accounts verify_origin]
 
   def index
     @imports = BankMovementImport
@@ -10,6 +10,15 @@ class BankMovementVerificationsController < ApplicationController
       .limit(50)
 
     @business_badges_by_id = build_business_badges_by_id
+    @bank_accounts_for_targets = Business.order(:id).includes(:accounts).flat_map do |business|
+      business.accounts.where(account_type: "bank_account").order(:name).map do |account|
+        {
+          id: account.id,
+          label: "#{business.name} - #{account.name}",
+        }
+      end
+    end
+    @target_account_ids = BankMovementVerificationAccount.pluck(:account_id)
   end
 
   def create
@@ -21,6 +30,18 @@ class BankMovementVerificationsController < ApplicationController
     unless valid_excel_file?(source_file)
       return redirect_to bank_movement_verifications_path,
                          alert: "Formato no soportado. Carga un archivo .xlsx, .xls o .csv."
+    end
+
+    configured_target_ids = BankMovementVerificationAccount.pluck(:account_id)
+    if configured_target_ids.blank?
+      return redirect_to bank_movement_verifications_path,
+                         alert: "Debes establecer al menos una cuenta predeterminada para verificar movimientos."
+    end
+
+    selected_target_ids = normalize_selected_target_account_ids(params[:selected_account_ids], configured_target_ids)
+    if selected_target_ids.blank?
+      return redirect_to bank_movement_verifications_path,
+                         alert: "Selecciona al menos una cuenta para verificar los movimientos de esta carga."
     end
 
     import = BankMovementImport.new(
@@ -50,7 +71,7 @@ class BankMovementVerificationsController < ApplicationController
           reference: row[:reference],
           amount: row.fetch(:amount),
         )
-        verification.resolve_system_match!
+        verification.resolve_system_match!(account_ids: selected_target_ids)
         verification.save!
       end
     end
@@ -60,6 +81,48 @@ class BankMovementVerificationsController < ApplicationController
   rescue StandardError => e
     redirect_to bank_movement_verifications_path,
                 alert: "No se pudo procesar el archivo Excel: #{e.message}"
+  end
+
+  def update_target_accounts
+    selected_ids = Array(params[:account_ids]).map(&:to_i).select(&:positive?).uniq
+    valid_ids = Account.where(account_type: "bank_account", id: selected_ids).pluck(:id)
+
+    ActiveRecord::Base.transaction do
+      BankMovementVerificationAccount.where.not(account_id: valid_ids).delete_all
+
+      valid_ids.each do |account_id|
+        BankMovementVerificationAccount.find_or_create_by!(account_id: account_id) do |row|
+          row.created_by = current_user
+        end
+      end
+    end
+
+    render json: {
+      success: true,
+      selected_account_ids: valid_ids,
+      selected_count: valid_ids.size,
+    }, status: :ok
+  rescue StandardError => e
+    render json: { success: false, error: e.message }, status: :unprocessable_entity
+  end
+
+  def verify_origin
+    verification = BankMovementVerification.find_by(id: params[:id])
+    return render json: { success: false, error: "No se encontro el movimiento a verificar." }, status: :not_found if verification.blank?
+
+    movement = verification.matched_account_movement
+    return render json: { success: false, error: "Este movimiento no tiene coincidencia en el sistema." }, status: :unprocessable_entity if movement.blank?
+
+    movement.update!(verified: true, verified_source: "bank_verification")
+
+    render json: {
+      success: true,
+      movement_id: movement.id,
+      verified: movement.verified?,
+      verified_source: movement.verified_source,
+    }, status: :ok
+  rescue StandardError => e
+    render json: { success: false, error: e.message }, status: :unprocessable_entity
   end
 
   def destroy_all
@@ -98,6 +161,13 @@ class BankMovementVerificationsController < ApplicationController
   def valid_excel_file?(source_file)
     extension = File.extname(source_file.original_filename.to_s).downcase
     %w[.xlsx .xls .csv].include?(extension)
+  end
+
+  def normalize_selected_target_account_ids(raw_values, allowed_ids)
+    selected_ids = Array(raw_values).map(&:to_i).select(&:positive?).uniq
+    return [] if selected_ids.blank?
+
+    selected_ids & allowed_ids
   end
 
   def build_business_badges_by_id

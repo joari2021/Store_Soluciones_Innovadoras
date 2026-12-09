@@ -512,12 +512,16 @@ class AccountsController < ApplicationController
                            !@movement.verified?
                          end
 
-    @movement.update!(verified: requested_verified)
+    @movement.update!(
+      verified: requested_verified,
+      verified_source: requested_verified ? "manual" : nil,
+    )
 
     render json: {
       id: @movement.id,
       verified: @movement.verified?,
       verified_label: @movement.verified? ? "Verificado" : "No verificado",
+      verified_source: @movement.verified_source,
     }, status: :ok
   rescue ActiveRecord::RecordInvalid => e
     render json: { error: e.record&.errors&.full_messages&.to_sentence.presence || e.message }, status: :unprocessable_entity
@@ -542,7 +546,11 @@ class AccountsController < ApplicationController
       occurred_at: from_date.in_time_zone("America/Caracas").beginning_of_day..to_date.in_time_zone("America/Caracas").end_of_day,
     )
 
-    updated_count = scope.where(verified: false).update_all(verified: true, updated_at: Time.current)
+    updated_count = scope.where(verified: false).update_all(
+      verified: true,
+      verified_source: "manual",
+      updated_at: Time.current,
+    )
 
     render json: {
       updated_count: updated_count,

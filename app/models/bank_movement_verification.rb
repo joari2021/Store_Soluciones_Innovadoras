@@ -30,10 +30,12 @@ class BankMovementVerification < ApplicationRecord
     MATCH_STATUSES[match_status] || match_status.to_s.humanize
   end
 
-  def resolve_system_match!
+  def resolve_system_match!(account_ids: nil)
     candidates = AccountMovement.where(occurred_at: movement_date.beginning_of_day..movement_date.end_of_day)
     candidates = candidates.where(movement_kind: amount.to_d.negative? ? "expense" : "income")
     candidates = candidates.where(amount: amount.to_d.abs)
+    account_ids = Array(account_ids).map(&:to_i).select(&:positive?).uniq
+    candidates = candidates.where(account_id: account_ids) if account_ids.present?
 
     if reference.present?
       normalized_reference = reference.to_s
