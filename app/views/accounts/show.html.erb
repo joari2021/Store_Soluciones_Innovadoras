@@ -552,6 +552,7 @@
         suppressUntil: 0,
         frameReloadInFlight: false,
         lastActionIntentAt: 0,
+        lastAutoReloadLatestMovementId: 0,
       };
       window.accountMovementPollingState = pollingState;
 
@@ -753,7 +754,17 @@
           const latestMovementId = Number(data.latest_movement_id || 0);
           const highestVisibleMovementId = ids.reduce((acc, id) => (id > acc ? id : acc), 0);
           if (latestMovementId > highestVisibleMovementId) {
-            reloadHistoryFrame();
+            const pagination = verifyRoot.querySelector('[data-movements-pagination="true"]');
+            const currentPage = String(pagination?.dataset.currentPage || '1').trim() || '1';
+            const query = currentHistoryQuery();
+            const hasActiveFilters = query.has('fecha_desde') || query.has('fecha_hasta') || query.has('verificado');
+            const shouldAutoReload = currentPage === '1' && !hasActiveFilters;
+            const lastAutoReloadLatestMovementId = Number(pollingState.lastAutoReloadLatestMovementId || 0);
+
+            if (shouldAutoReload && latestMovementId > lastAutoReloadLatestMovementId) {
+              pollingState.lastAutoReloadLatestMovementId = latestMovementId;
+              reloadHistoryFrame();
+            }
             return;
           }
 
