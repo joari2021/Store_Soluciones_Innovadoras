@@ -544,7 +544,8 @@ class AccountsController < ApplicationController
 
   def movement_statuses
     movement_ids = Array(params[:ids]).map(&:to_i).select(&:positive?).uniq
-    return render json: { success: true, rows: {} }, status: :ok if movement_ids.blank?
+    latest_movement_id = @account.account_movements.maximum(:id).to_i
+    return render json: { success: true, rows: {}, latest_movement_id: latest_movement_id }, status: :ok if movement_ids.blank?
 
     rows = @account.account_movements.where(id: movement_ids).each_with_object({}) do |movement, hash|
       reference_value = movement.reference.to_s.strip
@@ -559,7 +560,7 @@ class AccountsController < ApplicationController
       }
     end
 
-    render json: { success: true, rows: rows }, status: :ok
+    render json: { success: true, rows: rows, latest_movement_id: latest_movement_id }, status: :ok
   end
 
   def verify_movements_by_range

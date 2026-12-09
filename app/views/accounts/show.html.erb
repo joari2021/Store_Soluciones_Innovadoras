@@ -543,17 +543,48 @@
       if (verifyRoot.dataset.verifyToggleBound === 'true') return;
       verifyRoot.dataset.verifyToggleBound = 'true';
 
-      const verifyAllButton = verifyRoot.querySelector('[data-verify-range-trigger="true"]');
-      if (!verifyAllButton) return;
-
       const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
       const accountId = <%= @account.id %>;
       const statusesEndpoint = `/cuentas/${accountId}/movimientos/estado`;
-      let verifyInFlight = false;
-      let suppressPollingUntil = 0;
+      const pollingState = window.accountMovementPollingState || {
+        verifyInFlight: false,
+        editInFlight: false,
+        suppressUntil: 0,
+        frameReloadInFlight: false,
+      };
+      window.accountMovementPollingState = pollingState;
 
       const endpointForToggle = (movementId) => `/cuentas/${accountId}/movimientos/${movementId}/toggle-verified`;
       const endpointForRange = () => `/cuentas/${accountId}/movimientos/verificar-por-rango`;
+
+      const reloadHistoryFrame = () => {
+        if (pollingState.frameReloadInFlight) return;
+        if (pollingState.verifyInFlight || pollingState.editInFlight) return;
+
+        const frame = document.getElementById('account_movements_history');
+        if (!frame) return;
+
+        pollingState.frameReloadInFlight = true;
+        pollingState.suppressUntil = Date.now() + 3500;
+
+        const currentUrl = new URL(window.location.href);
+        if (window.Turbo?.visit) {
+          window.Turbo.visit(currentUrl.toString(), { frame: 'account_movements_history' });
+        } else {
+          window.location.reload();
+        }
+
+        window.setTimeout(() => {
+          pollingState.frameReloadInFlight = false;
+        }, 5000);
+      };
+
+      document.addEventListener('turbo:frame-load', (event) => {
+        const frame = event.target;
+        if (!(frame instanceof Element)) return;
+        if (frame.id !== 'account_movements_history') return;
+        pollingState.frameReloadInFlight = false;
+      });
 
       const parseFilterDate = (value) => {
         const normalized = String(value || '').trim();
@@ -651,8 +682,8 @@
       };
 
       const pollMovementStatuses = async () => {
-        if (verifyInFlight) return;
-        if (Date.now() < suppressPollingUntil) return;
+        if (pollingState.verifyInFlight || pollingState.editInFlight || pollingState.frameReloadInFlight) return;
+        if (Date.now() < pollingState.suppressUntil) return;
 
         const rows = Array.from(verifyRoot.querySelectorAll('[data-movement-row="true"]'));
         if (!rows.length) return;
@@ -672,6 +703,13 @@
           });
           const data = await response.json().catch(() => ({}));
           if (!response.ok || !data.success) return;
+
+          const latestMovementId = Number(data.latest_movement_id || 0);
+          const highestVisibleMovementId = ids.reduce((acc, id) => (id > acc ? id : acc), 0);
+          if (latestMovementId > highestVisibleMovementId) {
+            reloadHistoryFrame();
+            return;
+          }
 
           const payload = data.rows || {};
           rows.forEach((row) => {
@@ -695,8 +733,8 @@
         const currentVerified = String(button.dataset.verified || 'false') === 'true';
         const nextVerified = !currentVerified;
 
-        verifyInFlight = true;
-        suppressPollingUntil = Date.now() + 5000;
+        pollingState.verifyInFlight = true;
+        pollingState.suppressUntil = Date.now() + 5000;
         button.disabled = true;
         try {
           const response = await fetch(endpointForToggle(movementId), {
@@ -719,7 +757,7 @@
           showNotice('No se pudo actualizar la verificacion.', 'error');
         } finally {
           button.disabled = false;
-          verifyInFlight = false;
+          pollingState.verifyInFlight = false;
         }
       });
 
@@ -746,8 +784,8 @@
         const shouldUnverify = targetRows.every((row) => String(row.dataset.movementVerified || 'false') === 'true');
         const nextVerified = !shouldUnverify;
 
-        verifyInFlight = true;
-        suppressPollingUntil = Date.now() + 5000;
+        pollingState.verifyInFlight = true;
+        pollingState.suppressUntil = Date.now() + 5000;
         verifyRangeButton.disabled = true;
         try {
           const response = await fetch(endpointForRange(), {
@@ -777,7 +815,7 @@
           showNotice('No se pudo actualizar la verificacion en rango.', 'error');
         } finally {
           verifyRangeButton.disabled = false;
-          verifyInFlight = false;
+          pollingState.verifyInFlight = false;
         }
       });
 
@@ -793,6 +831,14 @@
 <% if current_user_admin? %>
   <script>
     (() => {
+      const pollingState = window.accountMovementPollingState || {
+        verifyInFlight: false,
+        editInFlight: false,
+        suppressUntil: 0,
+        frameReloadInFlight: false,
+      };
+      window.accountMovementPollingState = pollingState;
+
       const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
       const movementsTableBody = () => document.getElementById('account-movements-table-body');
 
@@ -909,6 +955,8 @@
         });
         if (!selectedEdit) return;
 
+        pollingState.editInFlight = true;
+        pollingState.suppressUntil = Date.now() + 5000;
         button.disabled = true;
         try {
           const response = await fetch(updateUrl, {
@@ -953,6 +1001,7 @@
           showNotice('No se pudo actualizar el movimiento.', 'error');
         } finally {
           button.disabled = false;
+          pollingState.editInFlight = false;
         }
       });
     })();
