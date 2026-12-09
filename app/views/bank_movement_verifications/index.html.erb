@@ -3,7 +3,8 @@
 <% selected_target_accounts = available_target_accounts.select { |row| selected_target_ids.include?(row[:id].to_i) } %>
 <div class="space-y-6 fade-in"
      data-bank-verify-root="true"
-     data-update-targets-url="<%= update_bank_movement_verification_accounts_path %>">
+  data-update-targets-url="<%= update_bank_movement_verification_accounts_path %>"
+  data-statuses-url="<%= bank_movement_verification_statuses_path %>">
   <div class="rounded-3xl border border-sky-100 bg-gradient-to-r from-sky-50 via-white to-cyan-50 p-5 shadow-sm md:p-6">
     <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
       <div>
@@ -141,9 +142,9 @@
                                     else "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
                                     end %>
                   <% row_color_class = case row_state
-                                       when 'verified_origin' then 'bg-emerald-50/70 hover:bg-emerald-100/70'
-                                       when 'verified_manual' then 'bg-amber-50/70 hover:bg-amber-100/70'
-                                       else 'bg-rose-50/60 hover:bg-rose-100/60'
+                                       when 'verified_origin' then 'bg-emerald-100 hover:bg-emerald-200/80'
+                                       when 'verified_manual' then 'bg-amber-100 hover:bg-amber-200/80'
+                                       else 'bg-rose-100 hover:bg-rose-200/80'
                                        end %>
                   <% amount_value = row.amount.to_d %>
                   <% amount_abs_value = amount_value.abs %>
@@ -189,7 +190,7 @@
                                             end %>
                         <button type="button"
                                 class="js-icon-tooltip inline-flex h-8 w-8 items-center justify-center rounded-lg border shadow-sm transition-colors <%= if origin_locked
-                                  'border-amber-300 bg-amber-100/80 text-amber-500 opacity-60 cursor-not-allowed'
+                                  'border-amber-400 bg-amber-200 text-amber-700 opacity-70 cursor-not-allowed'
                                 elsif source_origin
                                   'border-fuchsia-400 bg-fuchsia-100 text-fuchsia-700 hover:bg-fuchsia-200'
                                 else
@@ -228,11 +229,14 @@
 
       const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
       const updateTargetsUrl = String(root.dataset.updateTargetsUrl || '').trim();
+      const statusesUrl = String(root.dataset.statusesUrl || '').trim();
       const uploadForm = root.querySelector('[data-bank-verify-upload-form="true"]');
       const uploadInput = root.querySelector('[data-bank-verify-upload-input="true"]');
       const hiddenInputsContainer = root.querySelector('[data-selected-target-hidden-inputs="true"]');
       const listContainer = root.querySelector('[data-selected-target-accounts-list="true"]');
       const configureButton = root.querySelector('[data-open-target-accounts="true"]');
+      let originToggleInFlight = false;
+      let suppressPollingUntil = 0;
 
       const showNotice = (message, kind = 'success') => {
         if (window.Swal?.fire) {
@@ -349,6 +353,101 @@
         return result.value;
       };
 
+      const applyRowStateToElement = (row, state) => {
+        if (!row) return;
+        row.dataset.rowState = state;
+        row.classList.remove('bg-emerald-100', 'hover:bg-emerald-200/80');
+        row.classList.remove('bg-amber-100', 'hover:bg-amber-200/80');
+        row.classList.remove('bg-rose-100', 'hover:bg-rose-200/80');
+
+        if (state === 'verified_origin') {
+          row.classList.add('bg-emerald-100', 'hover:bg-emerald-200/80');
+          return;
+        }
+        if (state === 'verified_manual') {
+          row.classList.add('bg-amber-100', 'hover:bg-amber-200/80');
+          return;
+        }
+        row.classList.add('bg-rose-100', 'hover:bg-rose-200/80');
+      };
+
+      const applyOriginButtonState = (button, { verifiedOrigin, originLocked }) => {
+        if (!button) return;
+
+        button.dataset.verifiedOrigin = verifiedOrigin ? 'true' : 'false';
+        button.dataset.originLocked = originLocked ? 'true' : 'false';
+
+        let tooltipText = 'Verificar movimiento en origen';
+        if (originLocked) {
+          tooltipText = 'Este movimiento ya esta verificado directamente en la cuenta origen.';
+        } else if (verifiedOrigin) {
+          tooltipText = 'Movimiento verificado en origen';
+        }
+
+        button.dataset.tooltip = tooltipText;
+        button.setAttribute('aria-label', tooltipText);
+
+        button.classList.remove('border-fuchsia-400', 'bg-fuchsia-100', 'text-fuchsia-700', 'hover:bg-fuchsia-200');
+        button.classList.remove('border-fuchsia-300', 'bg-white', 'text-fuchsia-600', 'hover:bg-fuchsia-50');
+        button.classList.remove('border-amber-400', 'bg-amber-200', 'text-amber-700', 'opacity-70', 'cursor-not-allowed');
+
+        if (originLocked) {
+          button.classList.add('border-amber-400', 'bg-amber-200', 'text-amber-700', 'opacity-70', 'cursor-not-allowed');
+        } else if (verifiedOrigin) {
+          button.classList.add('border-fuchsia-400', 'bg-fuchsia-100', 'text-fuchsia-700', 'hover:bg-fuchsia-200');
+        } else {
+          button.classList.add('border-fuchsia-300', 'bg-white', 'text-fuchsia-600', 'hover:bg-fuchsia-50');
+        }
+
+        const icon = button.querySelector('[data-lucide="star"]');
+        if (icon) icon.classList.toggle('fill-current', verifiedOrigin);
+      };
+
+      const pollMovementStatuses = async () => {
+        if (!statusesUrl) return;
+        if (originToggleInFlight) return;
+        if (Date.now() < suppressPollingUntil) return;
+
+        const rows = Array.from(root.querySelectorAll('[data-bank-verification-row="true"]'));
+        if (!rows.length) return;
+
+        const ids = rows
+          .map((row) => Number(row.dataset.verificationId || 0))
+          .filter((id) => Number.isInteger(id) && id > 0);
+        if (!ids.length) return;
+
+        const query = new URLSearchParams();
+        ids.forEach((id) => query.append('ids[]', String(id)));
+
+        try {
+          const response = await fetch(`${statusesUrl}?${query.toString()}`, {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.success) return;
+
+          const payload = data.rows || {};
+          rows.forEach((row) => {
+            const rowId = String(row.dataset.verificationId || '');
+            const rowData = payload[rowId] || payload[Number(rowId)];
+            if (!rowData) return;
+
+            const rowState = String(rowData.row_state || 'pending');
+            applyRowStateToElement(row, rowState);
+
+            const button = row.querySelector('[data-verify-origin="true"]');
+            if (!button) return;
+            applyOriginButtonState(button, {
+              verifiedOrigin: Boolean(rowData.verified_origin),
+              originLocked: Boolean(rowData.locked_for_origin_toggle),
+            });
+          });
+        } catch (_error) {
+          // Silent polling failure: do not disturb user workflows.
+        }
+      };
+
       if (configureButton) {
         configureButton.addEventListener('click', async () => {
           if (!updateTargetsUrl) return;
@@ -442,24 +541,8 @@
         const nextVerified = !currentlyVerifiedOrigin;
         const row = button.closest('[data-bank-verification-row="true"]');
 
-        const applyRowState = (state) => {
-          if (!row) return;
-          row.dataset.rowState = state;
-          row.classList.remove('bg-emerald-50/70', 'hover:bg-emerald-100/70');
-          row.classList.remove('bg-amber-50/70', 'hover:bg-amber-100/70');
-          row.classList.remove('bg-rose-50/60', 'hover:bg-rose-100/60');
-
-          if (state === 'verified_origin') {
-            row.classList.add('bg-emerald-50/70', 'hover:bg-emerald-100/70');
-            return;
-          }
-          if (state === 'verified_manual') {
-            row.classList.add('bg-amber-50/70', 'hover:bg-amber-100/70');
-            return;
-          }
-          row.classList.add('bg-rose-50/60', 'hover:bg-rose-100/60');
-        };
-
+        originToggleInFlight = true;
+        suppressPollingUntil = Date.now() + 5000;
         button.disabled = true;
         try {
           const response = await fetch(endpoint, {
@@ -473,34 +556,33 @@
           });
           const data = await response.json().catch(() => ({}));
           if (!response.ok || !data.success) {
+            if (data.locked_for_origin_toggle) {
+              applyOriginButtonState(button, { verifiedOrigin: false, originLocked: true });
+              applyRowStateToElement(row, 'verified_manual');
+            }
             showNotice(data.error || 'No se pudo actualizar la verificacion en origen.', 'error');
             return;
           }
 
           const verifiedOrigin = Boolean(data.verified_origin);
           const rowState = String(data.row_state || (verifiedOrigin ? 'verified_origin' : 'pending'));
-          button.dataset.verifiedOrigin = verifiedOrigin ? 'true' : 'false';
-          button.dataset.originLocked = 'false';
-          button.dataset.tooltip = verifiedOrigin ? 'Movimiento verificado en origen' : 'Verificar movimiento en origen';
-          button.setAttribute('aria-label', verifiedOrigin ? 'Movimiento verificado en origen' : 'Verificar movimiento en origen');
-          button.classList.remove('border-fuchsia-400', 'bg-fuchsia-100', 'text-fuchsia-700', 'hover:bg-fuchsia-200');
-          button.classList.remove('border-fuchsia-300', 'bg-white', 'text-fuchsia-600', 'hover:bg-fuchsia-50');
-          button.classList.remove('border-amber-300', 'bg-amber-100/80', 'text-amber-500', 'opacity-60', 'cursor-not-allowed');
-          if (verifiedOrigin) {
-            button.classList.add('border-fuchsia-400', 'bg-fuchsia-100', 'text-fuchsia-700', 'hover:bg-fuchsia-200');
-          } else {
-            button.classList.add('border-fuchsia-300', 'bg-white', 'text-fuchsia-600', 'hover:bg-fuchsia-50');
-          }
-          const icon = button.querySelector('[data-lucide="star"]');
-          if (icon) icon.classList.toggle('fill-current', verifiedOrigin);
-          applyRowState(rowState);
+          applyOriginButtonState(button, { verifiedOrigin: verifiedOrigin, originLocked: false });
+          applyRowStateToElement(row, rowState);
           showNotice(verifiedOrigin ? 'Movimiento marcado en origen correctamente.' : 'Movimiento desmarcado en origen correctamente.', 'success');
         } catch (_error) {
           showNotice('No se pudo actualizar la verificacion en origen.', 'error');
         } finally {
           button.disabled = false;
+          originToggleInFlight = false;
         }
       });
+
+      window.setInterval(() => {
+        pollMovementStatuses();
+      }, 12000);
+      window.setTimeout(() => {
+        pollMovementStatuses();
+      }, 1200);
     })();
   </script>
 <% end %>

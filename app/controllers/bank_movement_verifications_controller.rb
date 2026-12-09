@@ -106,6 +106,26 @@ class BankMovementVerificationsController < ApplicationController
     render json: { success: false, error: e.message }, status: :unprocessable_entity
   end
 
+  def statuses
+    verification_ids = Array(params[:ids]).map(&:to_i).select(&:positive?).uniq
+    return render json: { success: true, rows: {} }, status: :ok if verification_ids.blank?
+
+    verifications = BankMovementVerification
+      .includes(:matched_account_movement)
+      .where(id: verification_ids)
+
+    rows = verifications.each_with_object({}) do |verification, hash|
+      row_state = movement_row_state_for(verification.matched_account_movement)
+      hash[verification.id] = {
+        row_state: row_state,
+        verified_origin: row_state == "verified_origin",
+        locked_for_origin_toggle: row_state == "verified_manual",
+      }
+    end
+
+    render json: { success: true, rows: rows }, status: :ok
+  end
+
   def verify_origin
     verification = BankMovementVerification.find_by(id: params[:id])
     return render json: { success: false, error: "No se encontro el movimiento a verificar." }, status: :not_found if verification.blank?
@@ -141,13 +161,7 @@ class BankMovementVerificationsController < ApplicationController
       verified_source: movement.verified_source,
       verified_origin: movement.verified? && movement.verified_source.to_s == "bank_verification",
       locked_for_origin_toggle: false,
-      row_state: if movement.verified? && movement.verified_source.to_s == "bank_verification"
-                   "verified_origin"
-                 elsif movement.verified?
-                   "verified_manual"
-                 else
-                   "pending"
-                 end,
+      row_state: movement_row_state_for(movement),
     }, status: :ok
   rescue StandardError => e
     render json: { success: false, error: e.message }, status: :unprocessable_entity
@@ -212,5 +226,13 @@ class BankMovementVerificationsController < ApplicationController
 
       hash[business.id] = badge
     end
+  end
+
+  def movement_row_state_for(movement)
+    return "pending" if movement.blank?
+    return "verified_origin" if movement.verified? && movement.verified_source.to_s == "bank_verification"
+    return "verified_manual" if movement.verified?
+
+    "pending"
   end
 end
