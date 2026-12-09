@@ -113,6 +113,7 @@
             <table class="min-w-full text-left text-sm text-slate-700">
               <thead class="border-b border-sky-100 bg-sky-50/60 text-xs font-bold uppercase tracking-wider text-slate-500">
                 <tr>
+                  <th class="px-4 py-3 w-14 text-center">#</th>
                   <th class="px-4 py-3">Fecha</th>
                   <th class="px-4 py-3">Descripcion</th>
                   <th class="px-4 py-3">Referencia</th>
@@ -123,7 +124,7 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                <% rows.each do |row| %>
+                <% rows.each_with_index do |row, idx| %>
                   <% matched_movement = row.matched_account_movement %>
                   <% status_class = case row.match_status
                                     when "matched" then "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200"
@@ -134,9 +135,10 @@
                   <% amount_abs_value = amount_value.abs %>
                   <% amount_sign = amount_value.negative? ? '-' : '+' %>
                   <% amount_class = amount_value.negative? ? 'text-rose-700' : 'text-emerald-700' %>
-                    <tr class="transition-all duration-150 hover:bg-slate-50/70"
+                  <tr class="transition-all duration-150 hover:bg-slate-50/70"
                       data-bank-verification-row="true"
                       data-verification-id="<%= row.id %>">
+                    <td class="px-4 py-3 whitespace-nowrap text-center text-xs font-semibold text-slate-500"><%= idx + 1 %></td>
                     <td class="px-4 py-3 whitespace-nowrap font-semibold text-slate-700"><%= row.movement_date.strftime('%d/%m/%Y') %></td>
                     <td class="px-4 py-3 min-w-[22rem] text-slate-700"><%= row.description %></td>
                     <td class="px-4 py-3 whitespace-nowrap text-slate-600"><%= row.reference.presence || '-' %></td>
@@ -186,7 +188,6 @@
     </div>
   <% end %>
 </div>
-
 <% if current_user_admin? %>
   <script>
     (() => {
