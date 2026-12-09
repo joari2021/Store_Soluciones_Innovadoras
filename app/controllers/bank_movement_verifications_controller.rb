@@ -113,13 +113,24 @@ class BankMovementVerificationsController < ApplicationController
     movement = verification.matched_account_movement
     return render json: { success: false, error: "Este movimiento no tiene coincidencia en el sistema." }, status: :unprocessable_entity if movement.blank?
 
-    movement.update!(verified: true, verified_source: "bank_verification")
+    requested_verified = if params.key?(:verified)
+                           ActiveModel::Type::Boolean.new.cast(params[:verified])
+                         else
+                           !(movement.verified? && movement.verified_source.to_s == "bank_verification")
+                         end
+
+    if requested_verified
+      movement.update!(verified: true, verified_source: "bank_verification")
+    else
+      movement.update!(verified: false, verified_source: nil)
+    end
 
     render json: {
       success: true,
       movement_id: movement.id,
       verified: movement.verified?,
       verified_source: movement.verified_source,
+      verified_origin: movement.verified? && movement.verified_source.to_s == "bank_verification",
     }, status: :ok
   rescue StandardError => e
     render json: { success: false, error: e.message }, status: :unprocessable_entity

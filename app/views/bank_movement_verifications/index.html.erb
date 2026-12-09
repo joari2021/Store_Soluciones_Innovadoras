@@ -402,6 +402,9 @@
         const endpoint = String(button.dataset.verifyOriginUrl || '').trim();
         if (!endpoint) return;
 
+        const currentlyVerifiedOrigin = String(button.dataset.verifiedOrigin || 'false') === 'true';
+        const nextVerified = !currentlyVerifiedOrigin;
+
         button.disabled = true;
         try {
           const response = await fetch(endpoint, {
@@ -411,23 +414,30 @@
               'X-CSRF-Token': csrfToken,
               'Accept': 'application/json',
             },
+            body: JSON.stringify({ verified: nextVerified }),
           });
           const data = await response.json().catch(() => ({}));
           if (!response.ok || !data.success) {
-            showNotice(data.error || 'No se pudo verificar el movimiento en origen.', 'error');
+            showNotice(data.error || 'No se pudo actualizar la verificacion en origen.', 'error');
             return;
           }
 
-          button.dataset.verifiedOrigin = 'true';
-          button.dataset.tooltip = 'Movimiento verificado en origen';
-          button.setAttribute('aria-label', 'Movimiento verificado en origen');
+          const verifiedOrigin = Boolean(data.verified_origin);
+          button.dataset.verifiedOrigin = verifiedOrigin ? 'true' : 'false';
+          button.dataset.tooltip = verifiedOrigin ? 'Movimiento verificado en origen' : 'Verificar movimiento en origen';
+          button.setAttribute('aria-label', verifiedOrigin ? 'Movimiento verificado en origen' : 'Verificar movimiento en origen');
+          button.classList.remove('border-fuchsia-400', 'bg-fuchsia-100', 'text-fuchsia-700', 'hover:bg-fuchsia-200');
           button.classList.remove('border-fuchsia-300', 'bg-white', 'text-fuchsia-600', 'hover:bg-fuchsia-50');
-          button.classList.add('border-fuchsia-400', 'bg-fuchsia-100', 'text-fuchsia-700', 'hover:bg-fuchsia-200');
+          if (verifiedOrigin) {
+            button.classList.add('border-fuchsia-400', 'bg-fuchsia-100', 'text-fuchsia-700', 'hover:bg-fuchsia-200');
+          } else {
+            button.classList.add('border-fuchsia-300', 'bg-white', 'text-fuchsia-600', 'hover:bg-fuchsia-50');
+          }
           const icon = button.querySelector('[data-lucide="star"]');
-          if (icon) icon.classList.add('fill-current');
-          showNotice('Movimiento marcado en origen correctamente.', 'success');
+          if (icon) icon.classList.toggle('fill-current', verifiedOrigin);
+          showNotice(verifiedOrigin ? 'Movimiento marcado en origen correctamente.' : 'Movimiento desmarcado en origen correctamente.', 'success');
         } catch (_error) {
-          showNotice('No se pudo verificar el movimiento en origen.', 'error');
+          showNotice('No se pudo actualizar la verificacion en origen.', 'error');
         } finally {
           button.disabled = false;
         }
