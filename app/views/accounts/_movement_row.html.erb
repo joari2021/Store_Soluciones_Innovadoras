@@ -7,6 +7,8 @@
 <% movement_reference_digits = movement_reference_value.gsub(/\D/, '') %>
 <% movement_amount_digits = format('%.2f', signed_amount.abs.to_d).gsub(/\D/, '') %>
 <% row_number = local_assigns[:row_number] %>
+<% movement_occurred_label = (l(movement.occurred_at.in_time_zone('Caracas'), format: :short) rescue movement.occurred_at.strftime('%d/%m/%Y %H:%M')) %>
+<% movement_description_value = account_movement_display_description(movement).to_s %>
 <tr class="<%= highlighted_movement ? 'bg-amber-50 ring-1 ring-inset ring-amber-200' : '' %>"
     data-movement-row="true"
     data-movement-id="<%= movement.id %>"
@@ -17,10 +19,10 @@
     data-movement-amount-digits="<%= movement_amount_digits %>">
   <td class="px-3 py-3 text-center text-xs font-semibold text-slate-500" data-movement-index-cell="true"><%= row_number.present? ? row_number : '-' %></td>
   <td class="movement-col-type px-5 py-3 text-sm font-semibold text-slate-800"><%= movement.movement_kind_label %></td>
-  <td class="px-5 py-3 text-xs text-slate-500" data-movement-date-cell="true"><%= l(movement.occurred_at.in_time_zone('Caracas'), format: :short) rescue movement.occurred_at.strftime('%d/%m/%Y %H:%M') %></td>
+  <td class="px-5 py-3 text-xs text-slate-500" data-movement-date-cell="true"><%= movement_occurred_label %></td>
   <td class="movement-col-method px-5 py-3 text-xs text-slate-600"><%= movement.payment_method.present? ? movement.payment_method_label : '-' %></td>
   <td class="px-5 py-3 text-xs text-slate-600" data-movement-reference-cell="true"><%= movement_reference_value.presence || '-' %></td>
-  <td class="px-5 py-3 text-sm text-slate-600"><%= account_movement_display_description(movement) %></td>
+  <td class="px-5 py-3 text-sm text-slate-600"><%= movement_description_value %></td>
   <td class="px-5 py-3 text-right text-sm font-bold <%= amount_positive ? 'text-emerald-600' : 'text-red-600' %>"><%= amount_positive ? '+' : '-' %><%= format_money(signed_amount.abs, unit: @account.currency_symbol) %></td>
   <td class="px-5 py-3 text-right">
     <div class="inline-flex items-center justify-end gap-2">
@@ -62,6 +64,9 @@
                 data-edit-time-url="<%= update_movement_time_account_path(@account, movement_id: movement.id) %>"
                 data-current-time="<%= movement.occurred_at.in_time_zone('America/Caracas').strftime('%H:%M') %>"
                 data-current-reference="<%= movement_reference_value %>"
+                data-current-payment-date="<%= movement_occurred_label %>"
+                data-current-amount="<%= (amount_positive ? '+' : '-') + format_money(signed_amount.abs, unit: @account.currency_symbol).to_s %>"
+                data-current-description="<%= movement_description_value %>"
                 data-tooltip="Editar hora y referencia"
                 data-tooltip-side="left"
                 aria-label="Editar hora y referencia">
