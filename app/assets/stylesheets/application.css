@@ -956,3 +956,66 @@ body[data-theme="dark"] .services-card::before {
     rgba(15, 23, 42, 0)
   );
 }
+
+.global-scroll-top-fab {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  z-index: 36;
+  width: 3rem;
+  height: 3rem;
+  border: 1px solid #bae6fd;
+  border-radius: 0.9rem;
+  background: #ffffff;
+  color: #0c4a6e;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 14px 28px rgba(2, 132, 199, 0.18);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(10px) scale(0.94);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.global-scroll-top-fab:hover {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.global-scroll-top-fab.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+#ventas-cart-toggle.ventas-cart-avoid-scrolltop {
+  bottom: 5.8rem;
+}
+
+@media (max-width: 768px) {
+  .global-scroll-top-fab {
+    right: 1rem;
+    bottom: calc(5.3rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  #ventas-cart-toggle.ventas-cart-avoid-scrolltop {
+    bottom: calc(9.3rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+body[data-theme="dark"] .global-scroll-top-fab {
+  background: #0f172a;
+  border-color: #1e293b;
+  color: #e2e8f0;
+  box-shadow: 0 14px 28px rgba(2, 6, 23, 0.48);
+}
+
+body[data-theme="dark"] .global-scroll-top-fab:hover {
+  background: #111f33;
+  color: #f8fafc;
+}

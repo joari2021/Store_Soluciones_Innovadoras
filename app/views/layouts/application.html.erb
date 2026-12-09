@@ -73,6 +73,9 @@
         <span>Se ha realizado una actualizacion.</span>
         <button id="system-update-reload" type="button" class="rounded-full bg-sky-600 px-4 py-1.5 text-xs font-bold text-white transition-colors hover:bg-sky-700">Actualizar ahora</button>
       </div>
+      <button id="global-scroll-top-button" type="button" class="global-scroll-top-fab" aria-label="Volver arriba" title="Volver arriba">
+        <i data-lucide="arrow-up" class="h-5 w-5"></i>
+      </button>
     <% end %>
     <!-- Mobile Sidebar Modal -->
     <div id="sidebarModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
@@ -179,6 +182,73 @@
         window.__lucideListenersBound = true;
         document.addEventListener('DOMContentLoaded', window.initializeLucideIcons);
         document.addEventListener('turbo:load', window.initializeLucideIcons);
+      }
+
+      if (!window.initializeScrollTopFab) {
+        window.initializeScrollTopFab = () => {
+          const button = document.getElementById('global-scroll-top-button');
+          const scroller = document.getElementById('content-container');
+          if (!button || !scroller) return;
+
+          const cartToggle = document.getElementById('ventas-cart-toggle');
+          if (cartToggle) cartToggle.classList.add('ventas-cart-avoid-scrolltop');
+
+          if (button.dataset.scrollTopBound === 'true') {
+            return;
+          }
+          button.dataset.scrollTopBound = 'true';
+
+          let rafId = null;
+
+          const easeInOutCubic = (t) => {
+            if (t < 0.5) return 4 * t * t * t;
+            return 1 - ((-2 * t + 2) ** 3) / 2;
+          };
+
+          const toggleVisibility = () => {
+            button.classList.toggle('is-visible', scroller.scrollTop > 220);
+          };
+
+          const animateScrollToTop = () => {
+            const startTop = scroller.scrollTop;
+            if (startTop <= 0) return;
+
+            if (rafId) {
+              window.cancelAnimationFrame(rafId);
+              rafId = null;
+            }
+
+            const duration = Math.max(700, Math.min(1400, Math.round(startTop * 0.55)));
+            const startTime = performance.now();
+
+            const step = (now) => {
+              const elapsed = now - startTime;
+              const progress = Math.min(1, elapsed / duration);
+              const eased = easeInOutCubic(progress);
+              scroller.scrollTop = Math.round(startTop * (1 - eased));
+
+              if (progress < 1) {
+                rafId = window.requestAnimationFrame(step);
+                return;
+              }
+
+              scroller.scrollTop = 0;
+              rafId = null;
+            };
+
+            rafId = window.requestAnimationFrame(step);
+          };
+
+          scroller.addEventListener('scroll', toggleVisibility, { passive: true });
+          button.addEventListener('click', animateScrollToTop);
+          toggleVisibility();
+        };
+      }
+
+      if (!window.__scrollTopFabBound) {
+        window.__scrollTopFabBound = true;
+        document.addEventListener('DOMContentLoaded', window.initializeScrollTopFab);
+        document.addEventListener('turbo:load', window.initializeScrollTopFab);
       }
 
       if (!window.applySidebarState) {
