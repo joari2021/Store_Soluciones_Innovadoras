@@ -394,7 +394,6 @@ body.sidebar-collapsed .app-sidebar .sidebar-nav-scroll {
   background: #ffffff;
 }
 
-
 body[data-theme="dark"] {
   background: #0b1220;
   color: #e2e8f0;
@@ -993,7 +992,7 @@ body[data-theme="dark"] .services-card::before {
   transform: translateY(0) scale(1);
 }
 
-#ventas-cart-toggle.ventas-cart-avoid-scrolltop {
+.global-scroll-top-fab.global-scroll-top-fab--above-cart {
   bottom: 5.8rem;
 }
 
@@ -1003,7 +1002,7 @@ body[data-theme="dark"] .services-card::before {
     bottom: calc(5.3rem + env(safe-area-inset-bottom, 0px));
   }
 
-  #ventas-cart-toggle.ventas-cart-avoid-scrolltop {
+  .global-scroll-top-fab.global-scroll-top-fab--above-cart {
     bottom: calc(9.3rem + env(safe-area-inset-bottom, 0px));
   }
 }

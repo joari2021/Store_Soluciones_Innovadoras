@@ -191,7 +191,8 @@
           if (!button || !scroller) return;
 
           const cartToggle = document.getElementById('ventas-cart-toggle');
-          if (cartToggle) cartToggle.classList.add('ventas-cart-avoid-scrolltop');
+          button.classList.remove('global-scroll-top-fab--above-cart');
+          if (cartToggle) button.classList.add('global-scroll-top-fab--above-cart');
 
           if (button.dataset.scrollTopBound === 'true') {
             return;
