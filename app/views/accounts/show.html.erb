@@ -551,6 +551,7 @@
         editInFlight: false,
         suppressUntil: 0,
         frameReloadInFlight: false,
+        lastActionIntentAt: 0,
       };
       window.accountMovementPollingState = pollingState;
 
@@ -655,10 +656,20 @@
       const applyVerifiedState = (button, verified, verifiedSource = '') => {
         if (!button) return;
         const row = button.closest('[data-movement-row="true"]');
-        button.dataset.verified = verified ? 'true' : 'false';
-        button.dataset.verifiedSource = verified ? String(verifiedSource || 'manual') : '';
-        button.dataset.tooltip = verified ? 'Quitar verificado' : 'Marcar verificado';
-        button.setAttribute('aria-label', verified ? 'Quitar verificado' : 'Marcar verificado');
+        const nextVerified = verified ? 'true' : 'false';
+        const nextVerifiedSource = verified ? String(verifiedSource || 'manual') : '';
+        const nextTooltip = verified ? 'Quitar verificado' : 'Marcar verificado';
+        const currentVerified = String(button.dataset.verified || 'false');
+        const currentVerifiedSource = String(button.dataset.verifiedSource || '');
+
+        if (row && currentVerified === nextVerified && currentVerifiedSource === nextVerifiedSource) {
+          return;
+        }
+
+        button.dataset.verified = nextVerified;
+        button.dataset.verifiedSource = nextVerifiedSource;
+        button.dataset.tooltip = nextTooltip;
+        button.setAttribute('aria-label', nextTooltip);
 
         button.classList.remove('border-fuchsia-400', 'bg-fuchsia-100', 'text-fuchsia-700', 'hover:bg-fuchsia-200');
         button.classList.remove('border-amber-400', 'bg-amber-100', 'text-amber-700', 'hover:bg-amber-200');
@@ -682,20 +693,32 @@
         if (!row || !payload) return;
 
         if (payload.occurred_at_iso) {
-          row.dataset.movementOccurredAt = String(payload.occurred_at_iso);
+          const nextOccurredAt = String(payload.occurred_at_iso);
+          if (String(row.dataset.movementOccurredAt || '') !== nextOccurredAt) {
+            row.dataset.movementOccurredAt = nextOccurredAt;
+          }
         }
         if (Object.prototype.hasOwnProperty.call(payload, 'reference_digits')) {
-          row.dataset.movementReferenceDigits = String(payload.reference_digits || '');
+          const nextReferenceDigits = String(payload.reference_digits || '');
+          if (String(row.dataset.movementReferenceDigits || '') !== nextReferenceDigits) {
+            row.dataset.movementReferenceDigits = nextReferenceDigits;
+          }
         }
 
         const dateCell = row.querySelector('[data-movement-date-cell="true"]');
         if (dateCell && payload.occurred_at_label) {
-          dateCell.textContent = String(payload.occurred_at_label);
+          const nextDateLabel = String(payload.occurred_at_label);
+          if (dateCell.textContent !== nextDateLabel) {
+            dateCell.textContent = nextDateLabel;
+          }
         }
 
         const referenceCell = row.querySelector('[data-movement-reference-cell="true"]');
         if (referenceCell && Object.prototype.hasOwnProperty.call(payload, 'reference_label')) {
-          referenceCell.textContent = String(payload.reference_label || '-');
+          const nextReferenceLabel = String(payload.reference_label || '-');
+          if (referenceCell.textContent !== nextReferenceLabel) {
+            referenceCell.textContent = nextReferenceLabel;
+          }
         }
 
         const button = row.querySelector('[data-verify-toggle="true"]');
@@ -706,6 +729,7 @@
       const pollMovementStatuses = async () => {
         if (pollingState.verifyInFlight || pollingState.editInFlight || pollingState.frameReloadInFlight) return;
         if (Date.now() < pollingState.suppressUntil) return;
+        if (Date.now() - Number(pollingState.lastActionIntentAt || 0) < 1200) return;
 
         const rows = Array.from(verifyRoot.querySelectorAll('[data-movement-row="true"]'));
         if (!rows.length) return;
@@ -756,6 +780,7 @@
         const nextVerified = !currentVerified;
 
         pollingState.verifyInFlight = true;
+        pollingState.lastActionIntentAt = Date.now();
         pollingState.suppressUntil = Date.now() + 5000;
         button.disabled = true;
         try {
@@ -807,6 +832,7 @@
         const nextVerified = !shouldUnverify;
 
         pollingState.verifyInFlight = true;
+        pollingState.lastActionIntentAt = Date.now();
         pollingState.suppressUntil = Date.now() + 5000;
         verifyRangeButton.disabled = true;
         try {
@@ -839,6 +865,19 @@
           verifyRangeButton.disabled = false;
           pollingState.verifyInFlight = false;
         }
+      });
+
+      // Si el usuario enfoca o presiona acciones, evitamos un tick de polling para que no haya choque visual.
+      verifyRoot.addEventListener('pointerdown', (event) => {
+        const actionTarget = event.target.closest('[data-verify-toggle="true"], [data-edit-time-toggle="true"], [data-verify-range-trigger="true"], [data-swal-delete="account_movement"]');
+        if (!actionTarget) return;
+        pollingState.lastActionIntentAt = Date.now();
+      });
+
+      verifyRoot.addEventListener('focusin', (event) => {
+        const actionTarget = event.target.closest('[data-verify-toggle="true"], [data-edit-time-toggle="true"], [data-verify-range-trigger="true"], [data-swal-delete="account_movement"]');
+        if (!actionTarget) return;
+        pollingState.lastActionIntentAt = Date.now();
       });
 
       window.setInterval(() => {
