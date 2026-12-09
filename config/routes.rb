@@ -85,6 +85,7 @@ Rails.application.routes.draw do
   patch "cuentas/movimientos-por-verificar/:id/verificar-origen", to: "bank_movement_verifications#verify_origin", as: :verify_origin_bank_movement_verification
   resources :accounts, path: "cuentas" do
     member do
+      get "movimientos/estado", action: :movement_statuses, as: :movement_statuses
       patch "movimientos/verificar-por-rango", action: :verify_movements_by_range, as: :verify_movements_by_range
       patch :set_primary
       patch :unset_primary

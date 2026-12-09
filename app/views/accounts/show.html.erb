@@ -548,6 +548,9 @@
 
       const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
       const accountId = <%= @account.id %>;
+      const statusesEndpoint = `/cuentas/${accountId}/movimientos/estado`;
+      let verifyInFlight = false;
+      let suppressPollingUntil = 0;
 
       const endpointForToggle = (movementId) => `/cuentas/${accountId}/movimientos/${movementId}/toggle-verified`;
       const endpointForRange = () => `/cuentas/${accountId}/movimientos/verificar-por-rango`;
@@ -622,6 +625,66 @@
         if (row) row.dataset.movementVerified = verified ? 'true' : 'false';
       };
 
+      const applyRowStatusPayload = (row, payload) => {
+        if (!row || !payload) return;
+
+        if (payload.occurred_at_iso) {
+          row.dataset.movementOccurredAt = String(payload.occurred_at_iso);
+        }
+        if (Object.prototype.hasOwnProperty.call(payload, 'reference_digits')) {
+          row.dataset.movementReferenceDigits = String(payload.reference_digits || '');
+        }
+
+        const dateCell = row.querySelector('[data-movement-date-cell="true"]');
+        if (dateCell && payload.occurred_at_label) {
+          dateCell.textContent = String(payload.occurred_at_label);
+        }
+
+        const referenceCell = row.querySelector('[data-movement-reference-cell="true"]');
+        if (referenceCell && Object.prototype.hasOwnProperty.call(payload, 'reference_label')) {
+          referenceCell.textContent = String(payload.reference_label || '-');
+        }
+
+        const button = row.querySelector('[data-verify-toggle="true"]');
+        if (!button) return;
+        applyVerifiedState(button, Boolean(payload.verified), String(payload.verified_source || ''));
+      };
+
+      const pollMovementStatuses = async () => {
+        if (verifyInFlight) return;
+        if (Date.now() < suppressPollingUntil) return;
+
+        const rows = Array.from(verifyRoot.querySelectorAll('[data-movement-row="true"]'));
+        if (!rows.length) return;
+
+        const ids = rows
+          .map((row) => Number(row.dataset.movementId || 0))
+          .filter((id) => Number.isInteger(id) && id > 0);
+        if (!ids.length) return;
+
+        const query = new URLSearchParams();
+        ids.forEach((id) => query.append('ids[]', String(id)));
+
+        try {
+          const response = await fetch(`${statusesEndpoint}?${query.toString()}`, {
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.success) return;
+
+          const payload = data.rows || {};
+          rows.forEach((row) => {
+            const rowId = String(row.dataset.movementId || '');
+            const rowData = payload[rowId] || payload[Number(rowId)];
+            if (!rowData) return;
+            applyRowStatusPayload(row, rowData);
+          });
+        } catch (_error) {
+          // Silent polling failure to avoid interrupting operator workflow.
+        }
+      };
+
       verifyRoot.addEventListener('click', async (event) => {
         const button = event.target.closest('[data-verify-toggle="true"]');
         if (!button) return;
@@ -632,6 +695,8 @@
         const currentVerified = String(button.dataset.verified || 'false') === 'true';
         const nextVerified = !currentVerified;
 
+        verifyInFlight = true;
+        suppressPollingUntil = Date.now() + 5000;
         button.disabled = true;
         try {
           const response = await fetch(endpointForToggle(movementId), {
@@ -654,6 +719,7 @@
           showNotice('No se pudo actualizar la verificacion.', 'error');
         } finally {
           button.disabled = false;
+          verifyInFlight = false;
         }
       });
 
@@ -680,6 +746,8 @@
         const shouldUnverify = targetRows.every((row) => String(row.dataset.movementVerified || 'false') === 'true');
         const nextVerified = !shouldUnverify;
 
+        verifyInFlight = true;
+        suppressPollingUntil = Date.now() + 5000;
         verifyRangeButton.disabled = true;
         try {
           const response = await fetch(endpointForRange(), {
@@ -709,8 +777,16 @@
           showNotice('No se pudo actualizar la verificacion en rango.', 'error');
         } finally {
           verifyRangeButton.disabled = false;
+          verifyInFlight = false;
         }
       });
+
+      window.setInterval(() => {
+        pollMovementStatuses();
+      }, 12000);
+      window.setTimeout(() => {
+        pollMovementStatuses();
+      }, 1000);
     })();
   </script>
 <% end %>

@@ -4,7 +4,7 @@ class AccountsController < ApplicationController
   before_action :set_account, only: %i[show edit update destroy set_primary unset_primary transfer register_payment
                                        edit_movement update_movement destroy_movement
                                        edit_movement_time update_movement_time
-                                       toggle_movement_verified verify_movements_by_range]
+                                       toggle_movement_verified verify_movements_by_range movement_statuses]
   before_action :set_manual_movement, only: %i[edit_movement update_movement]
   before_action :set_movement_for_time_edit, only: %i[edit_movement_time update_movement_time]
   before_action :set_movement_for_verified_toggle, only: %i[toggle_movement_verified]
@@ -540,6 +540,26 @@ class AccountsController < ApplicationController
     }, status: :ok
   rescue ActiveRecord::RecordInvalid => e
     render json: { error: e.record&.errors&.full_messages&.to_sentence.presence || e.message }, status: :unprocessable_entity
+  end
+
+  def movement_statuses
+    movement_ids = Array(params[:ids]).map(&:to_i).select(&:positive?).uniq
+    return render json: { success: true, rows: {} }, status: :ok if movement_ids.blank?
+
+    rows = @account.account_movements.where(id: movement_ids).each_with_object({}) do |movement, hash|
+      reference_value = movement.reference.to_s.strip
+
+      hash[movement.id] = {
+        verified: movement.respond_to?(:verified) && movement.verified?,
+        verified_source: movement.respond_to?(:verified_source) ? movement.verified_source.to_s : "",
+        occurred_at_iso: movement.occurred_at.in_time_zone("America/Caracas").iso8601,
+        occurred_at_label: movement_occurred_at_label(movement.occurred_at),
+        reference_label: reference_value.presence || "-",
+        reference_digits: reference_value.gsub(/\D/, ""),
+      }
+    end
+
+    render json: { success: true, rows: rows }, status: :ok
   end
 
   def verify_movements_by_range

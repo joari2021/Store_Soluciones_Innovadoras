@@ -120,93 +120,93 @@
                       <%= 'disabled' if actionable_rows.blank? %>>
                 <%= bulk_mode == 'unverify' ? 'Desmarcar todo' : 'Marcar todo' %>
               </button>
-              <div class="flex flex-wrap gap-2 text-xs font-semibold">
-                <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1 text-sky-700 ring-1 ring-sky-100"><%= rows.size %> movimientos</span>
-                <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-emerald-700 ring-1 ring-emerald-100"><%= matched_count %> conciliados</span>
-                <span class="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-amber-700 ring-1 ring-amber-100"><%= rows.size - matched_count %> por revisar</span>
+                <div class="flex flex-wrap gap-2 text-xs font-semibold">
+                  <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1 text-sky-700 ring-1 ring-sky-100"><%= rows.size %> movimientos</span>
+                  <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-emerald-700 ring-1 ring-emerald-100"><%= matched_count %> conciliados</span>
+                  <span class="inline-flex items-center rounded-full bg-amber-50 px-3 py-1 text-amber-700 ring-1 ring-amber-100"><%= rows.size - matched_count %> por revisar</span>
+                </div>
               </div>
-            </div>
-          </header>
-          <div class="overflow-x-auto">
-            <table class="min-w-full text-left text-sm text-slate-700">
-              <thead class="border-b border-sky-100 bg-sky-50/60 text-xs font-bold uppercase tracking-wider text-slate-500">
-                <tr>
-                  <th class="px-4 py-3 w-14 text-center">#</th>
-                  <th class="px-4 py-3">Fecha</th>
-                  <th class="px-4 py-3">Descripcion</th>
-                  <th class="px-4 py-3">Referencia</th>
-                  <th class="px-4 py-3 text-right">Monto</th>
-                  <th class="px-4 py-3">Estado</th>
-                  <th class="px-4 py-3">Movimiento del sistema</th>
-                  <th class="px-4 py-3 text-right">Acciones</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100">
-                <% rows.each_with_index do |row, idx| %>
-                  <% matched_movement = row.matched_account_movement %>
-                  <% verified_origin = matched_movement.present? && matched_movement.verified? && matched_movement.verified_source.to_s == 'bank_verification' %>
-                  <% verified_manual = matched_movement.present? && matched_movement.verified? && matched_movement.verified_source.to_s != 'bank_verification' %>
-                  <% row_state = if verified_origin
+            </header>
+            <div class="overflow-x-auto">
+              <table class="min-w-full text-left text-sm text-slate-700">
+                <thead class="border-b border-sky-100 bg-sky-50/60 text-xs font-bold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th class="px-4 py-3 w-14 text-center">#</th>
+                    <th class="px-4 py-3">Fecha</th>
+                    <th class="px-4 py-3">Descripcion</th>
+                    <th class="px-4 py-3">Referencia</th>
+                    <th class="px-4 py-3 text-right">Monto</th>
+                    <th class="px-4 py-3">Estado</th>
+                    <th class="px-4 py-3">Movimiento del sistema</th>
+                    <th class="px-4 py-3 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  <% rows.each_with_index do |row, idx| %>
+                    <% matched_movement = row.matched_account_movement %>
+                    <% verified_origin = matched_movement.present? && matched_movement.verified? && matched_movement.verified_source.to_s == 'bank_verification' %>
+                    <% verified_manual = matched_movement.present? && matched_movement.verified? && matched_movement.verified_source.to_s != 'bank_verification' %>
+                    <% row_state = if verified_origin
                                    'verified_origin'
                                  elsif verified_manual
                                    'verified_manual'
                                  else
                                    'pending'
                                  end %>
-                  <% status_class = case row.match_status
+                    <% status_class = case row.match_status
                                     when "matched" then "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200"
                                     when "multiple_matches" then "bg-amber-100 text-amber-700 ring-1 ring-amber-200"
                                     else "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
                                     end %>
-                  <% row_color_class = case row_state
+                    <% row_color_class = case row_state
                                        when 'verified_origin' then 'bg-emerald-100 hover:bg-emerald-200/80'
                                        when 'verified_manual' then 'bg-amber-100 hover:bg-amber-200/80'
                                        else 'bg-rose-100 hover:bg-rose-200/80'
                                        end %>
-                  <% amount_value = row.amount.to_d %>
-                  <% amount_abs_value = amount_value.abs %>
-                  <% amount_sign = amount_value.negative? ? '-' : '+' %>
-                  <% amount_class = amount_value.negative? ? 'text-rose-700' : 'text-emerald-700' %>
-                  <tr class="transition-all duration-150 <%= row_color_class %>"
+                    <% amount_value = row.amount.to_d %>
+                    <% amount_abs_value = amount_value.abs %>
+                    <% amount_sign = amount_value.negative? ? '-' : '+' %>
+                    <% amount_class = amount_value.negative? ? 'text-rose-700' : 'text-emerald-700' %>
+                    <tr class="transition-all duration-150 <%= row_color_class %>"
                       data-bank-verification-row="true"
                       data-row-state="<%= row_state %>"
                       data-import-id="<%= import.id %>"
                       data-verification-id="<%= row.id %>">
-                    <td class="px-4 py-3 whitespace-nowrap text-center text-xs font-semibold text-slate-500"><%= idx + 1 %></td>
-                    <td class="px-4 py-3 whitespace-nowrap font-semibold text-slate-700"><%= row.movement_date.strftime('%d/%m/%Y') %></td>
-                    <td class="px-4 py-3 min-w-[22rem] text-slate-700"><%= row.description %></td>
-                    <td class="px-4 py-3 whitespace-nowrap text-slate-600"><%= row.reference.presence || '-' %></td>
-                    <td class="px-4 py-3 whitespace-nowrap text-right font-bold <%= amount_class %>"><%= format_money(amount_abs_value, unit: amount_sign) %></td>
-                    <td class="px-4 py-3 whitespace-nowrap">
-                      <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold <%= status_class %>"><%= row.match_status_label %></span>
-                    </td>
-                    <td class="px-4 py-3">
-                      <% if matched_movement.present? %>
-                        <% badge_meta = @business_badges_by_id.to_h[matched_movement.account&.business_id] %>
-                        <div class="space-y-1">
-                          <% if badge_meta.present? %>
-                            <span class="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 <%= badge_meta[:class_name] %>"><%= badge_meta[:label] %></span>
-                          <% end %>
-                          <p class="text-xs font-semibold text-slate-700">Cuenta: <%= matched_movement.account&.name.to_s.presence || 'Cuenta' %></p>
-                          <p class="text-xs text-slate-500"><%= matched_movement.occurred_at.in_time_zone('America/Caracas').strftime('%d/%m/%Y %H:%M') %> · Ref <%= matched_movement.reference.presence || '-' %></p>
-                          <%= link_to 'Ver movimiento', account_path(matched_movement.account_id, movement_id: matched_movement.id), class: 'inline-flex items-center rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100' %>
-                        </div>
-                      <% else %>
-                        <p class="text-xs text-slate-500"><%= row.match_note.presence || 'Sin coincidencia automatica.' %></p>
-                      <% end %>
-                    </td>
-                    <td class="px-4 py-3 text-right">
-                      <% if matched_movement.present? %>
-                        <% source_origin = verified_origin %>
-                        <% origin_locked = verified_manual %>
-                        <% origin_tooltip = if origin_locked
+                      <td class="px-4 py-3 whitespace-nowrap text-center text-xs font-semibold text-slate-500"><%= idx + 1 %></td>
+                      <td class="px-4 py-3 whitespace-nowrap font-semibold text-slate-700"><%= row.movement_date.strftime('%d/%m/%Y') %></td>
+                      <td class="px-4 py-3 min-w-[22rem] text-slate-700"><%= row.description %></td>
+                      <td class="px-4 py-3 whitespace-nowrap text-slate-600"><%= row.reference.presence || '-' %></td>
+                      <td class="px-4 py-3 whitespace-nowrap text-right font-bold <%= amount_class %>"><%= format_money(amount_abs_value, unit: amount_sign) %></td>
+                      <td class="px-4 py-3 whitespace-nowrap">
+                        <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold <%= status_class %>"><%= row.match_status_label %></span>
+                      </td>
+                      <td class="px-4 py-3">
+                        <% if matched_movement.present? %>
+                          <% badge_meta = @business_badges_by_id.to_h[matched_movement.account&.business_id] %>
+                          <div class="space-y-1">
+                            <% if badge_meta.present? %>
+                              <span class="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 <%= badge_meta[:class_name] %>"><%= badge_meta[:label] %></span>
+                            <% end %>
+                            <p class="text-xs font-semibold text-slate-700">Cuenta: <%= matched_movement.account&.name.to_s.presence || 'Cuenta' %></p>
+                            <p class="text-xs text-slate-500"><%= matched_movement.occurred_at.in_time_zone('America/Caracas').strftime('%d/%m/%Y %H:%M') %> · Ref <%= matched_movement.reference.presence || '-' %></p>
+                            <%= link_to 'Ver movimiento', account_path(matched_movement.account_id, movement_id: matched_movement.id), class: 'inline-flex items-center rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100' %>
+                          </div>
+                        <% else %>
+                          <p class="text-xs text-slate-500"><%= row.match_note.presence || 'Sin coincidencia automatica.' %></p>
+                        <% end %>
+                      </td>
+                      <td class="px-4 py-3 text-right">
+                        <% if matched_movement.present? %>
+                          <% source_origin = verified_origin %>
+                          <% origin_locked = verified_manual %>
+                          <% origin_tooltip = if origin_locked
                                               'Este movimiento ya esta verificado directamente en la cuenta origen.'
                                             elsif source_origin
                                               'Movimiento verificado en origen'
                                             else
                                               'Verificar movimiento en origen'
                                             end %>
-                        <button type="button"
+                          <button type="button"
                                 class="js-icon-tooltip inline-flex h-8 w-8 items-center justify-center rounded-lg border shadow-sm transition-colors <%= if origin_locked
                                   'border-amber-400 bg-amber-200 text-amber-700 opacity-70 cursor-not-allowed'
                                 elsif source_origin
@@ -221,449 +221,260 @@
                                 data-tooltip="<%= origin_tooltip %>"
                                 data-tooltip-side="left"
                                 aria-label="<%= origin_tooltip %>">
-                          <i data-lucide="star" class="h-4 w-4 <%= source_origin ? 'fill-current' : '' %>"></i>
-                        </button>
-                      <% else %>
-                        <span class="text-xs text-slate-400">-</span>
-                      <% end %>
-                    </td>
-                  </tr>
-                <% end %>
-              </tbody>
-            </table>
-          </div>
-        </section>
-      <% end %>
-    </div>
-  <% end %>
-</div>
-<% if current_user_admin? %>
-  <script>
-    (() => {
-      const root = document.querySelector('[data-bank-verify-root="true"]');
-      if (!root) return;
-      if (root.dataset.bankVerifyBound === 'true') return;
-      root.dataset.bankVerifyBound = 'true';
+                            <i data-lucide="star" class="h-4 w-4 <%= source_origin ? 'fill-current' : '' %>"></i>
+                          </button>
+                        <% else %>
+                          <span class="text-xs text-slate-400">-</span>
+                        <% end %>
+                      </td>
+                    </tr>
+                  <% end %>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+  <% if current_user_admin? %>
+    <script>
+      (() => {
+        const root = document.querySelector('[data-bank-verify-root="true"]');
+        if (!root) return;
+        if (root.dataset.bankVerifyBound === 'true') return;
+        root.dataset.bankVerifyBound = 'true';
 
-      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-      const updateTargetsUrl = String(root.dataset.updateTargetsUrl || '').trim();
-      const statusesUrl = String(root.dataset.statusesUrl || '').trim();
-      const bulkOriginUrlTemplate = String(root.dataset.bulkOriginUrlTemplate || '').trim();
-      const uploadForm = root.querySelector('[data-bank-verify-upload-form="true"]');
-      const uploadInput = root.querySelector('[data-bank-verify-upload-input="true"]');
-      const hiddenInputsContainer = root.querySelector('[data-selected-target-hidden-inputs="true"]');
-      const listContainer = root.querySelector('[data-selected-target-accounts-list="true"]');
-      const configureButton = root.querySelector('[data-open-target-accounts="true"]');
-      let originToggleInFlight = false;
-      let suppressPollingUntil = 0;
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+        const updateTargetsUrl = String(root.dataset.updateTargetsUrl || '').trim();
+        const statusesUrl = String(root.dataset.statusesUrl || '').trim();
+        const bulkOriginUrlTemplate = String(root.dataset.bulkOriginUrlTemplate || '').trim();
+        const uploadForm = root.querySelector('[data-bank-verify-upload-form="true"]');
+        const uploadInput = root.querySelector('[data-bank-verify-upload-input="true"]');
+        const hiddenInputsContainer = root.querySelector('[data-selected-target-hidden-inputs="true"]');
+        const listContainer = root.querySelector('[data-selected-target-accounts-list="true"]');
+        const configureButton = root.querySelector('[data-open-target-accounts="true"]');
+        let originToggleInFlight = false;
+        let suppressPollingUntil = 0;
 
-      const showNotice = (message, kind = 'success') => {
-        if (window.Swal?.fire) {
-          window.Swal.fire({
-            toast: true,
-            position: 'top-end',
-            icon: kind,
-            title: message,
-            showConfirmButton: false,
-            timer: 2500,
-            timerProgressBar: true,
-          });
-          return;
-        }
-        window.alert(message);
-      };
+        const showNotice = (message, kind = 'success') => {
+          if (window.Swal?.fire) {
+            window.Swal.fire({
+              toast: true,
+              position: 'top-end',
+              icon: kind,
+              title: message,
+              showConfirmButton: false,
+              timer: 2500,
+              timerProgressBar: true,
+            });
+            return;
+          }
+          window.alert(message);
+        };
 
-      const parseDefaultAccounts = () => {
-        if (!uploadForm) return [];
-        try {
-          const parsed = JSON.parse(String(uploadForm.dataset.defaultTargetAccounts || '[]'));
-          if (!Array.isArray(parsed)) return [];
-          return parsed
+        const parseDefaultAccounts = () => {
+          if (!uploadForm) return [];
+          try {
+            const parsed = JSON.parse(String(uploadForm.dataset.defaultTargetAccounts || '[]'));
+            if (!Array.isArray(parsed)) return [];
+            return parsed
+              .map((row) => ({ id: Number(row.id), label: String(row.label || '') }))
+              .filter((row) => Number.isInteger(row.id) && row.id > 0);
+          } catch (_error) {
+            return [];
+          }
+        };
+
+        const parseAllAccounts = () => {
+          const accounts = <%= raw(available_target_accounts.to_json) %>;
+          if (!Array.isArray(accounts)) return [];
+          return accounts
             .map((row) => ({ id: Number(row.id), label: String(row.label || '') }))
             .filter((row) => Number.isInteger(row.id) && row.id > 0);
-        } catch (_error) {
-          return [];
-        }
-      };
+        };
 
-      const parseAllAccounts = () => {
-        const accounts = <%= raw(available_target_accounts.to_json) %>;
-        if (!Array.isArray(accounts)) return [];
-        return accounts
-          .map((row) => ({ id: Number(row.id), label: String(row.label || '') }))
-          .filter((row) => Number.isInteger(row.id) && row.id > 0);
-      };
+        const renderSelectedTargetAccounts = (accounts) => {
+          if (!listContainer) return;
+          listContainer.innerHTML = '';
 
-      const renderSelectedTargetAccounts = (accounts) => {
-        if (!listContainer) return;
-        listContainer.innerHTML = '';
+          if (!accounts.length) {
+            const li = document.createElement('li');
+            li.dataset.noTargetAccounts = 'true';
+            li.className = 'text-slate-400';
+            li.textContent = 'No hay cuentas predeterminadas configuradas.';
+            listContainer.appendChild(li);
+            return;
+          }
 
-        if (!accounts.length) {
-          const li = document.createElement('li');
-          li.dataset.noTargetAccounts = 'true';
-          li.className = 'text-slate-400';
-          li.textContent = 'No hay cuentas predeterminadas configuradas.';
-          listContainer.appendChild(li);
-          return;
-        }
+          accounts.forEach((account) => {
+            const li = document.createElement('li');
+            li.dataset.targetAccountRow = 'true';
+            li.dataset.accountId = String(account.id);
+            li.textContent = account.label;
+            listContainer.appendChild(li);
+          });
+        };
 
-        accounts.forEach((account) => {
-          const li = document.createElement('li');
-          li.dataset.targetAccountRow = 'true';
-          li.dataset.accountId = String(account.id);
-          li.textContent = account.label;
-          listContainer.appendChild(li);
-        });
-      };
+        const setUploadSelectedAccounts = (accountIds) => {
+          if (!hiddenInputsContainer) return;
+          hiddenInputsContainer.innerHTML = '';
+          accountIds.forEach((id) => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'selected_account_ids[]';
+            input.value = String(id);
+            hiddenInputsContainer.appendChild(input);
+          });
+        };
 
-      const setUploadSelectedAccounts = (accountIds) => {
-        if (!hiddenInputsContainer) return;
-        hiddenInputsContainer.innerHTML = '';
-        accountIds.forEach((id) => {
-          const input = document.createElement('input');
-          input.type = 'hidden';
-          input.name = 'selected_account_ids[]';
-          input.value = String(id);
-          hiddenInputsContainer.appendChild(input);
-        });
-      };
+        const askForAccounts = async ({ title, options, preselectedIds }) => {
+          const normalizedPreselected = Array.from(new Set((preselectedIds || []).map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)));
+          if (!window.Swal?.fire) {
+            return normalizedPreselected;
+          }
 
-      const askForAccounts = async ({ title, options, preselectedIds }) => {
-        const normalizedPreselected = Array.from(new Set((preselectedIds || []).map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0)));
-        if (!window.Swal?.fire) {
-          return normalizedPreselected;
-        }
+          const escapeHtml = (value) => String(value || '')
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+            .replaceAll("'", '&#39;');
 
-        const escapeHtml = (value) => String(value || '')
-          .replaceAll('&', '&amp;')
-          .replaceAll('<', '&lt;')
-          .replaceAll('>', '&gt;')
-          .replaceAll('"', '&quot;')
-          .replaceAll("'", '&#39;');
+          const html = options.map((account) => {
+            const checked = normalizedPreselected.includes(account.id) ? 'checked' : '';
+            return `<label class="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-slate-50"><input type="checkbox" value="${account.id}" ${checked} class="h-4 w-4 rounded border-slate-300 text-fuchsia-600 focus:ring-fuchsia-400" /><span class="text-sm text-slate-700">${escapeHtml(account.label)}</span></label>`;
+          }).join('');
 
-        const html = options.map((account) => {
-          const checked = normalizedPreselected.includes(account.id) ? 'checked' : '';
-          return `<label class="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-slate-50"><input type="checkbox" value="${account.id}" ${checked} class="h-4 w-4 rounded border-slate-300 text-fuchsia-600 focus:ring-fuchsia-400" /><span class="text-sm text-slate-700">${escapeHtml(account.label)}</span></label>`;
-        }).join('');
+          const result = await window.Swal.fire({
+            title,
+            html: `<div id="bank-verify-account-picker" class="max-h-64 space-y-1 overflow-y-auto text-left">${html}</div>`,
+            showCancelButton: true,
+            confirmButtonText: 'Aceptar',
+            cancelButtonText: 'Cancelar',
+            focusConfirm: false,
+            heightAuto: false,
+            preConfirm: () => {
+              const container = document.getElementById('bank-verify-account-picker');
+              if (!container) return [];
+              const checked = Array.from(container.querySelectorAll('input[type="checkbox"]:checked'))
+                .map((input) => Number(input.value))
+                .filter((id) => Number.isInteger(id) && id > 0);
+              if (!checked.length) {
+                window.Swal.showValidationMessage('Selecciona al menos una cuenta.');
+                return null;
+              }
+              return checked;
+            },
+          });
 
-        const result = await window.Swal.fire({
-          title,
-          html: `<div id="bank-verify-account-picker" class="max-h-64 space-y-1 overflow-y-auto text-left">${html}</div>`,
-          showCancelButton: true,
-          confirmButtonText: 'Aceptar',
-          cancelButtonText: 'Cancelar',
-          focusConfirm: false,
-          heightAuto: false,
-          preConfirm: () => {
-            const container = document.getElementById('bank-verify-account-picker');
-            if (!container) return [];
-            const checked = Array.from(container.querySelectorAll('input[type="checkbox"]:checked'))
-              .map((input) => Number(input.value))
-              .filter((id) => Number.isInteger(id) && id > 0);
-            if (!checked.length) {
-              window.Swal.showValidationMessage('Selecciona al menos una cuenta.');
-              return null;
-            }
-            return checked;
-          },
-        });
+          if (!result.isConfirmed || !Array.isArray(result.value)) return null;
+          return result.value;
+        };
 
-        if (!result.isConfirmed || !Array.isArray(result.value)) return null;
-        return result.value;
-      };
+        const applyRowStateToElement = (row, state) => {
+          if (!row) return;
+          row.dataset.rowState = state;
+          row.classList.remove('bg-emerald-100', 'hover:bg-emerald-200/80');
+          row.classList.remove('bg-amber-100', 'hover:bg-amber-200/80');
+          row.classList.remove('bg-rose-100', 'hover:bg-rose-200/80');
 
-      const applyRowStateToElement = (row, state) => {
-        if (!row) return;
-        row.dataset.rowState = state;
-        row.classList.remove('bg-emerald-100', 'hover:bg-emerald-200/80');
-        row.classList.remove('bg-amber-100', 'hover:bg-amber-200/80');
-        row.classList.remove('bg-rose-100', 'hover:bg-rose-200/80');
+          if (state === 'verified_origin') {
+            row.classList.add('bg-emerald-100', 'hover:bg-emerald-200/80');
+            return;
+          }
+          if (state === 'verified_manual') {
+            row.classList.add('bg-amber-100', 'hover:bg-amber-200/80');
+            return;
+          }
+          row.classList.add('bg-rose-100', 'hover:bg-rose-200/80');
+        };
 
-        if (state === 'verified_origin') {
-          row.classList.add('bg-emerald-100', 'hover:bg-emerald-200/80');
-          return;
-        }
-        if (state === 'verified_manual') {
-          row.classList.add('bg-amber-100', 'hover:bg-amber-200/80');
-          return;
-        }
-        row.classList.add('bg-rose-100', 'hover:bg-rose-200/80');
-      };
-
-      const applyOriginButtonState = (button, { verifiedOrigin, originLocked }) => {
-        if (!button) return;
-
-        button.dataset.verifiedOrigin = verifiedOrigin ? 'true' : 'false';
-        button.dataset.originLocked = originLocked ? 'true' : 'false';
-
-        let tooltipText = 'Verificar movimiento en origen';
-        if (originLocked) {
-          tooltipText = 'Este movimiento ya esta verificado directamente en la cuenta origen.';
-        } else if (verifiedOrigin) {
-          tooltipText = 'Movimiento verificado en origen';
-        }
-
-        button.dataset.tooltip = tooltipText;
-        button.setAttribute('aria-label', tooltipText);
-
-        button.classList.remove('border-fuchsia-400', 'bg-fuchsia-100', 'text-fuchsia-700', 'hover:bg-fuchsia-200');
-        button.classList.remove('border-fuchsia-300', 'bg-white', 'text-fuchsia-600', 'hover:bg-fuchsia-50');
-        button.classList.remove('border-amber-400', 'bg-amber-200', 'text-amber-700', 'opacity-70', 'cursor-not-allowed');
-
-        if (originLocked) {
-          button.classList.add('border-amber-400', 'bg-amber-200', 'text-amber-700', 'opacity-70', 'cursor-not-allowed');
-        } else if (verifiedOrigin) {
-          button.classList.add('border-fuchsia-400', 'bg-fuchsia-100', 'text-fuchsia-700', 'hover:bg-fuchsia-200');
-        } else {
-          button.classList.add('border-fuchsia-300', 'bg-white', 'text-fuchsia-600', 'hover:bg-fuchsia-50');
-        }
-
-        const icon = button.querySelector('[data-lucide="star"]');
-        if (icon) icon.classList.toggle('fill-current', verifiedOrigin);
-      };
-
-      const endpointForBulkImport = (importId) => {
-        if (!bulkOriginUrlTemplate || !importId) return '';
-        return bulkOriginUrlTemplate.replace('__IMPORT_ID__', String(importId));
-      };
-
-      const refreshImportBulkButtons = () => {
-        const sections = Array.from(root.querySelectorAll('[data-import-section="true"]'));
-        sections.forEach((section) => {
-          const button = section.querySelector('[data-toggle-import-origin-bulk="true"]');
+        const applyOriginButtonState = (button, { verifiedOrigin, originLocked }) => {
           if (!button) return;
 
-          const rowButtons = Array.from(section.querySelectorAll('[data-verify-origin="true"]'));
-          const actionableButtons = rowButtons.filter((rowButton) => String(rowButton.dataset.originLocked || 'false') !== 'true');
+          button.dataset.verifiedOrigin = verifiedOrigin ? 'true' : 'false';
+          button.dataset.originLocked = originLocked ? 'true' : 'false';
 
-          if (!actionableButtons.length) {
-            button.disabled = true;
-            button.dataset.bulkMode = 'verify';
-            button.textContent = 'Sin pendientes';
-            return;
+          let tooltipText = 'Verificar movimiento en origen';
+          if (originLocked) {
+            tooltipText = 'Este movimiento ya esta verificado directamente en la cuenta origen.';
+          } else if (verifiedOrigin) {
+            tooltipText = 'Movimiento verificado en origen';
           }
 
-          const allVerified = actionableButtons.every((rowButton) => String(rowButton.dataset.verifiedOrigin || 'false') === 'true');
-          button.disabled = false;
-          button.dataset.bulkMode = allVerified ? 'unverify' : 'verify';
-          button.textContent = allVerified ? 'Desmarcar todo' : 'Marcar todo';
-        });
-      };
+          button.dataset.tooltip = tooltipText;
+          button.setAttribute('aria-label', tooltipText);
 
-      const pollMovementStatuses = async () => {
-        if (!statusesUrl) return;
-        if (originToggleInFlight) return;
-        if (Date.now() < suppressPollingUntil) return;
+          button.classList.remove('border-fuchsia-400', 'bg-fuchsia-100', 'text-fuchsia-700', 'hover:bg-fuchsia-200');
+          button.classList.remove('border-fuchsia-300', 'bg-white', 'text-fuchsia-600', 'hover:bg-fuchsia-50');
+          button.classList.remove('border-amber-400', 'bg-amber-200', 'text-amber-700', 'opacity-70', 'cursor-not-allowed');
 
-        const rows = Array.from(root.querySelectorAll('[data-bank-verification-row="true"]'));
-        if (!rows.length) return;
+          if (originLocked) {
+            button.classList.add('border-amber-400', 'bg-amber-200', 'text-amber-700', 'opacity-70', 'cursor-not-allowed');
+          } else if (verifiedOrigin) {
+            button.classList.add('border-fuchsia-400', 'bg-fuchsia-100', 'text-fuchsia-700', 'hover:bg-fuchsia-200');
+          } else {
+            button.classList.add('border-fuchsia-300', 'bg-white', 'text-fuchsia-600', 'hover:bg-fuchsia-50');
+          }
 
-        const ids = rows
-          .map((row) => Number(row.dataset.verificationId || 0))
-          .filter((id) => Number.isInteger(id) && id > 0);
-        if (!ids.length) return;
+          const icon = button.querySelector('[data-lucide="star"]');
+          if (icon) icon.classList.toggle('fill-current', verifiedOrigin);
+        };
 
-        const query = new URLSearchParams();
-        ids.forEach((id) => query.append('ids[]', String(id)));
+        const endpointForBulkImport = (importId) => {
+          if (!bulkOriginUrlTemplate || !importId) return '';
+          return bulkOriginUrlTemplate.replace('__IMPORT_ID__', String(importId));
+        };
 
-        try {
-          const response = await fetch(`${statusesUrl}?${query.toString()}`, {
-            method: 'GET',
-            headers: { Accept: 'application/json' },
-          });
-          const data = await response.json().catch(() => ({}));
-          if (!response.ok || !data.success) return;
-
-          const payload = data.rows || {};
-          rows.forEach((row) => {
-            const rowId = String(row.dataset.verificationId || '');
-            const rowData = payload[rowId] || payload[Number(rowId)];
-            if (!rowData) return;
-
-            const rowState = String(rowData.row_state || 'pending');
-            applyRowStateToElement(row, rowState);
-
-            const button = row.querySelector('[data-verify-origin="true"]');
+        const refreshImportBulkButtons = () => {
+          const sections = Array.from(root.querySelectorAll('[data-import-section="true"]'));
+          sections.forEach((section) => {
+            const button = section.querySelector('[data-toggle-import-origin-bulk="true"]');
             if (!button) return;
-            applyOriginButtonState(button, {
-              verifiedOrigin: Boolean(rowData.verified_origin),
-              originLocked: Boolean(rowData.locked_for_origin_toggle),
-            });
-          });
-          refreshImportBulkButtons();
-        } catch (_error) {
-          // Silent polling failure: do not disturb user workflows.
-        }
-      };
 
-      if (configureButton) {
-        configureButton.addEventListener('click', async () => {
-          if (!updateTargetsUrl) return;
+            const rowButtons = Array.from(section.querySelectorAll('[data-verify-origin="true"]'));
+            const actionableButtons = rowButtons.filter((rowButton) => String(rowButton.dataset.originLocked || 'false') !== 'true');
 
-          const allAccounts = parseAllAccounts();
-          if (!allAccounts.length) {
-            showNotice('No hay cuentas bancarias disponibles para configurar.', 'warning');
-            return;
-          }
-
-          const currentDefaults = parseDefaultAccounts();
-          const selected = await askForAccounts({
-            title: 'Selecciona cuentas a verificar',
-            options: allAccounts,
-            preselectedIds: currentDefaults.map((row) => row.id),
-          });
-          if (!selected) return;
-
-          configureButton.disabled = true;
-          try {
-            const response = await fetch(updateTargetsUrl, {
-              method: 'PATCH',
-              headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-Token': csrfToken,
-                'Accept': 'application/json',
-              },
-              body: JSON.stringify({ account_ids: selected }),
-            });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok || !data.success) {
-              showNotice(data.error || 'No se pudieron guardar las cuentas predeterminadas.', 'error');
+            if (!actionableButtons.length) {
+              button.disabled = true;
+              button.dataset.bulkMode = 'verify';
+              button.textContent = 'Sin pendientes';
               return;
             }
 
-            const selectedSet = new Set((data.selected_account_ids || []).map((id) => Number(id)));
-            const updatedDefaults = allAccounts.filter((row) => selectedSet.has(row.id));
-            if (uploadForm) uploadForm.dataset.defaultTargetAccounts = JSON.stringify(updatedDefaults);
-            renderSelectedTargetAccounts(updatedDefaults);
-            showNotice('Cuentas predeterminadas guardadas correctamente.', 'success');
-          } catch (_error) {
-            showNotice('No se pudieron guardar las cuentas predeterminadas.', 'error');
-          } finally {
-            configureButton.disabled = false;
-          }
-        });
-      }
-
-      if (uploadInput && uploadForm) {
-        uploadInput.addEventListener('change', async () => {
-          const hasFile = uploadInput.files && uploadInput.files.length > 0;
-          if (!hasFile) return;
-
-          const defaultAccounts = parseDefaultAccounts();
-          if (!defaultAccounts.length) {
-            showNotice('Debes establecer al menos una cuenta predeterminada antes de cargar el Excel.', 'warning');
-            uploadInput.value = '';
-            return;
-          }
-
-          const selectedForImport = await askForAccounts({
-            title: 'Selecciona cuentas para esta carga',
-            options: defaultAccounts,
-            preselectedIds: defaultAccounts.map((row) => row.id),
+            const allVerified = actionableButtons.every((rowButton) => String(rowButton.dataset.verifiedOrigin || 'false') === 'true');
+            button.disabled = false;
+            button.dataset.bulkMode = allVerified ? 'unverify' : 'verify';
+            button.textContent = allVerified ? 'Desmarcar todo' : 'Marcar todo';
           });
+        };
 
-          if (!selectedForImport || !selectedForImport.length) {
-            uploadInput.value = '';
-            return;
-          }
+        const pollMovementStatuses = async () => {
+          if (!statusesUrl) return;
+          if (originToggleInFlight) return;
+          if (Date.now() < suppressPollingUntil) return;
 
-          setUploadSelectedAccounts(selectedForImport);
-          uploadForm.submit();
-        });
-      }
+          const rows = Array.from(root.querySelectorAll('[data-bank-verification-row="true"]'));
+          if (!rows.length) return;
 
-      root.addEventListener('click', async (event) => {
-        const button = event.target.closest('[data-verify-origin="true"]');
-        if (!button) return;
+          const ids = rows
+            .map((row) => Number(row.dataset.verificationId || 0))
+            .filter((id) => Number.isInteger(id) && id > 0);
+          if (!ids.length) return;
 
-        const isLocked = String(button.dataset.originLocked || 'false') === 'true';
-        if (isLocked) {
-          showNotice('Este movimiento ya esta verificado directamente en la cuenta origen.', 'info');
-          return;
-        }
+          const query = new URLSearchParams();
+          ids.forEach((id) => query.append('ids[]', String(id)));
 
-        const endpoint = String(button.dataset.verifyOriginUrl || '').trim();
-        if (!endpoint) return;
+          try {
+            const response = await fetch(`${statusesUrl}?${query.toString()}`, {
+              method: 'GET',
+              headers: { Accept: 'application/json' },
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.success) return;
 
-        const currentlyVerifiedOrigin = String(button.dataset.verifiedOrigin || 'false') === 'true';
-        const nextVerified = !currentlyVerifiedOrigin;
-        const row = button.closest('[data-bank-verification-row="true"]');
-        const parentSection = button.closest('[data-import-section="true"]');
-
-        originToggleInFlight = true;
-        suppressPollingUntil = Date.now() + 5000;
-        button.disabled = true;
-        try {
-          const response = await fetch(endpoint, {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-CSRF-Token': csrfToken,
-              'Accept': 'application/json',
-            },
-            body: JSON.stringify({ verified: nextVerified }),
-          });
-          const data = await response.json().catch(() => ({}));
-          if (!response.ok || !data.success) {
-            if (data.locked_for_origin_toggle) {
-              applyOriginButtonState(button, { verifiedOrigin: false, originLocked: true });
-              applyRowStateToElement(row, 'verified_manual');
-            }
-            showNotice(data.error || 'No se pudo actualizar la verificacion en origen.', 'error');
-            return;
-          }
-
-          const verifiedOrigin = Boolean(data.verified_origin);
-          const rowState = String(data.row_state || (verifiedOrigin ? 'verified_origin' : 'pending'));
-          applyOriginButtonState(button, { verifiedOrigin: verifiedOrigin, originLocked: false });
-          applyRowStateToElement(row, rowState);
-          if (parentSection) refreshImportBulkButtons();
-          showNotice(verifiedOrigin ? 'Movimiento marcado en origen correctamente.' : 'Movimiento desmarcado en origen correctamente.', 'success');
-        } catch (_error) {
-          showNotice('No se pudo actualizar la verificacion en origen.', 'error');
-        } finally {
-          button.disabled = false;
-          originToggleInFlight = false;
-        }
-      });
-
-      root.addEventListener('click', async (event) => {
-        const bulkButton = event.target.closest('[data-toggle-import-origin-bulk="true"]');
-        if (!bulkButton) return;
-
-        if (bulkButton.disabled) return;
-
-        const importId = String(bulkButton.dataset.importId || '').trim();
-        const endpoint = endpointForBulkImport(importId);
-        if (!endpoint) return;
-
-        const mode = String(bulkButton.dataset.bulkMode || 'verify');
-        const nextVerified = mode !== 'unverify';
-
-        originToggleInFlight = true;
-        suppressPollingUntil = Date.now() + 5000;
-        bulkButton.disabled = true;
-
-        try {
-          const response = await fetch(endpoint, {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-CSRF-Token': csrfToken,
-              'Accept': 'application/json',
-            },
-            body: JSON.stringify({ verified: nextVerified }),
-          });
-          const data = await response.json().catch(() => ({}));
-          if (!response.ok || !data.success) {
-            showNotice(data.error || 'No se pudo actualizar el lote de movimientos.', 'error');
-            return;
-          }
-
-          const section = bulkButton.closest('[data-import-section="true"]');
-          const payload = data.rows || {};
-          if (section) {
-            const rows = Array.from(section.querySelectorAll('[data-bank-verification-row="true"]'));
+            const payload = data.rows || {};
             rows.forEach((row) => {
               const rowId = String(row.dataset.verificationId || '');
               const rowData = payload[rowId] || payload[Number(rowId)];
@@ -672,39 +483,228 @@
               const rowState = String(rowData.row_state || 'pending');
               applyRowStateToElement(row, rowState);
 
-              const starButton = row.querySelector('[data-verify-origin="true"]');
-              if (!starButton) return;
-              applyOriginButtonState(starButton, {
+              const button = row.querySelector('[data-verify-origin="true"]');
+              if (!button) return;
+              applyOriginButtonState(button, {
                 verifiedOrigin: Boolean(rowData.verified_origin),
                 originLocked: Boolean(rowData.locked_for_origin_toggle),
               });
             });
+            refreshImportBulkButtons();
+          } catch (_error) {
+            // Silent polling failure: do not disturb user workflows.
           }
+        };
 
-          refreshImportBulkButtons();
-          const updatedCount = Number(data.updated_count || 0);
-          const skippedCount = Number(data.skipped_count || 0);
-          if (nextVerified) {
-            showNotice(`Movimientos marcados: ${updatedCount}. Omitidos: ${skippedCount}.`, 'success');
-          } else {
-            showNotice(`Movimientos desmarcados: ${updatedCount}. Omitidos: ${skippedCount}.`, 'success');
-          }
-        } catch (_error) {
-          showNotice('No se pudo actualizar el lote de movimientos.', 'error');
-        } finally {
-          originToggleInFlight = false;
-          refreshImportBulkButtons();
+        if (configureButton) {
+          configureButton.addEventListener('click', async () => {
+            if (!updateTargetsUrl) return;
+
+            const allAccounts = parseAllAccounts();
+            if (!allAccounts.length) {
+              showNotice('No hay cuentas bancarias disponibles para configurar.', 'warning');
+              return;
+            }
+
+            const currentDefaults = parseDefaultAccounts();
+            const selected = await askForAccounts({
+              title: 'Selecciona cuentas a verificar',
+              options: allAccounts,
+              preselectedIds: currentDefaults.map((row) => row.id),
+            });
+            if (!selected) return;
+
+            configureButton.disabled = true;
+            try {
+              const response = await fetch(updateTargetsUrl, {
+                method: 'PATCH',
+                headers: {
+                  'Content-Type': 'application/json',
+                  'X-CSRF-Token': csrfToken,
+                  'Accept': 'application/json',
+                },
+                body: JSON.stringify({ account_ids: selected }),
+              });
+              const data = await response.json().catch(() => ({}));
+              if (!response.ok || !data.success) {
+                showNotice(data.error || 'No se pudieron guardar las cuentas predeterminadas.', 'error');
+                return;
+              }
+
+              const selectedSet = new Set((data.selected_account_ids || []).map((id) => Number(id)));
+              const updatedDefaults = allAccounts.filter((row) => selectedSet.has(row.id));
+              if (uploadForm) uploadForm.dataset.defaultTargetAccounts = JSON.stringify(updatedDefaults);
+              renderSelectedTargetAccounts(updatedDefaults);
+              showNotice('Cuentas predeterminadas guardadas correctamente.', 'success');
+            } catch (_error) {
+              showNotice('No se pudieron guardar las cuentas predeterminadas.', 'error');
+            } finally {
+              configureButton.disabled = false;
+            }
+          });
         }
-      });
 
-      refreshImportBulkButtons();
+        if (uploadInput && uploadForm) {
+          uploadInput.addEventListener('change', async () => {
+            const hasFile = uploadInput.files && uploadInput.files.length > 0;
+            if (!hasFile) return;
 
-      window.setInterval(() => {
-        pollMovementStatuses();
-      }, 12000);
-      window.setTimeout(() => {
-        pollMovementStatuses();
-      }, 1200);
-    })();
-  </script>
-<% end %>
+            const defaultAccounts = parseDefaultAccounts();
+            if (!defaultAccounts.length) {
+              showNotice('Debes establecer al menos una cuenta predeterminada antes de cargar el Excel.', 'warning');
+              uploadInput.value = '';
+              return;
+            }
+
+            const selectedForImport = await askForAccounts({
+              title: 'Selecciona cuentas para esta carga',
+              options: defaultAccounts,
+              preselectedIds: defaultAccounts.map((row) => row.id),
+            });
+
+            if (!selectedForImport || !selectedForImport.length) {
+              uploadInput.value = '';
+              return;
+            }
+
+            setUploadSelectedAccounts(selectedForImport);
+            uploadForm.submit();
+          });
+        }
+
+        root.addEventListener('click', async (event) => {
+          const button = event.target.closest('[data-verify-origin="true"]');
+          if (!button) return;
+
+          const isLocked = String(button.dataset.originLocked || 'false') === 'true';
+          if (isLocked) {
+            showNotice('Este movimiento ya esta verificado directamente en la cuenta origen.', 'info');
+            return;
+          }
+
+          const endpoint = String(button.dataset.verifyOriginUrl || '').trim();
+          if (!endpoint) return;
+
+          const currentlyVerifiedOrigin = String(button.dataset.verifiedOrigin || 'false') === 'true';
+          const nextVerified = !currentlyVerifiedOrigin;
+          const row = button.closest('[data-bank-verification-row="true"]');
+          const parentSection = button.closest('[data-import-section="true"]');
+
+          originToggleInFlight = true;
+          suppressPollingUntil = Date.now() + 5000;
+          button.disabled = true;
+          try {
+            const response = await fetch(endpoint, {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': csrfToken,
+                'Accept': 'application/json',
+              },
+              body: JSON.stringify({ verified: nextVerified }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.success) {
+              if (data.locked_for_origin_toggle) {
+                applyOriginButtonState(button, { verifiedOrigin: false, originLocked: true });
+                applyRowStateToElement(row, 'verified_manual');
+              }
+              showNotice(data.error || 'No se pudo actualizar la verificacion en origen.', 'error');
+              return;
+            }
+
+            const verifiedOrigin = Boolean(data.verified_origin);
+            const rowState = String(data.row_state || (verifiedOrigin ? 'verified_origin' : 'pending'));
+            applyOriginButtonState(button, { verifiedOrigin: verifiedOrigin, originLocked: false });
+            applyRowStateToElement(row, rowState);
+            if (parentSection) refreshImportBulkButtons();
+            showNotice(verifiedOrigin ? 'Movimiento marcado en origen correctamente.' : 'Movimiento desmarcado en origen correctamente.', 'success');
+          } catch (_error) {
+            showNotice('No se pudo actualizar la verificacion en origen.', 'error');
+          } finally {
+            button.disabled = false;
+            originToggleInFlight = false;
+          }
+        });
+
+        root.addEventListener('click', async (event) => {
+          const bulkButton = event.target.closest('[data-toggle-import-origin-bulk="true"]');
+          if (!bulkButton) return;
+
+          if (bulkButton.disabled) return;
+
+          const importId = String(bulkButton.dataset.importId || '').trim();
+          const endpoint = endpointForBulkImport(importId);
+          if (!endpoint) return;
+
+          const mode = String(bulkButton.dataset.bulkMode || 'verify');
+          const nextVerified = mode !== 'unverify';
+
+          originToggleInFlight = true;
+          suppressPollingUntil = Date.now() + 5000;
+          bulkButton.disabled = true;
+
+          try {
+            const response = await fetch(endpoint, {
+              method: 'PATCH',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-Token': csrfToken,
+                'Accept': 'application/json',
+              },
+              body: JSON.stringify({ verified: nextVerified }),
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.success) {
+              showNotice(data.error || 'No se pudo actualizar el lote de movimientos.', 'error');
+              return;
+            }
+
+            const section = bulkButton.closest('[data-import-section="true"]');
+            const payload = data.rows || {};
+            if (section) {
+              const rows = Array.from(section.querySelectorAll('[data-bank-verification-row="true"]'));
+              rows.forEach((row) => {
+                const rowId = String(row.dataset.verificationId || '');
+                const rowData = payload[rowId] || payload[Number(rowId)];
+                if (!rowData) return;
+
+                const rowState = String(rowData.row_state || 'pending');
+                applyRowStateToElement(row, rowState);
+
+                const starButton = row.querySelector('[data-verify-origin="true"]');
+                if (!starButton) return;
+                applyOriginButtonState(starButton, {
+                  verifiedOrigin: Boolean(rowData.verified_origin),
+                  originLocked: Boolean(rowData.locked_for_origin_toggle),
+                });
+              });
+            }
+
+            refreshImportBulkButtons();
+            const updatedCount = Number(data.updated_count || 0);
+            const skippedCount = Number(data.skipped_count || 0);
+            if (nextVerified) {
+              showNotice(`Movimientos marcados: ${updatedCount}. Omitidos: ${skippedCount}.`, 'success');
+            } else {
+              showNotice(`Movimientos desmarcados: ${updatedCount}. Omitidos: ${skippedCount}.`, 'success');
+            }
+          } catch (_error) {
+            showNotice('No se pudo actualizar el lote de movimientos.', 'error');
+          } finally {
+            originToggleInFlight = false;
+            refreshImportBulkButtons();
+          }
+        });
+
+        refreshImportBulkButtons();
+
+        window.setInterval(() => {
+          pollMovementStatuses();
+        }, 12000);
+        window.setTimeout(() => {
+          pollMovementStatuses();
+        }, 1200);
+      })();
+    </script>
+  <% end %>
