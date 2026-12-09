@@ -548,12 +548,15 @@ class AccountsController < ApplicationController
     account = @account.reload
     account_balance = account.balance.to_d
     account_balance_label = helpers.format_money(account_balance, unit: account.currency_symbol)
+    account_balance_value = account_balance.to_s("F")
     bcv_rate = TasaCambio.latest_value("Dolar BCV")
     bcv_equivalent_label = nil
+    bcv_equivalent_value = nil
 
     if account.currency == "VES" && bcv_rate.present? && bcv_rate.to_d.positive?
       usd_equivalent = account_balance / bcv_rate.to_d
       bcv_equivalent_label = helpers.format_money(usd_equivalent, unit: "$")
+      bcv_equivalent_value = usd_equivalent.to_s("F")
     end
 
     if movement_ids.blank?
@@ -562,7 +565,9 @@ class AccountsController < ApplicationController
                rows: {},
                latest_movement_id: latest_movement_id,
                account_balance_label: account_balance_label,
+               account_balance_value: account_balance_value,
                account_bcv_equivalent_label: bcv_equivalent_label,
+               account_bcv_equivalent_value: bcv_equivalent_value,
              }, status: :ok
     end
 
@@ -584,7 +589,9 @@ class AccountsController < ApplicationController
       rows: rows,
       latest_movement_id: latest_movement_id,
       account_balance_label: account_balance_label,
+      account_balance_value: account_balance_value,
       account_bcv_equivalent_label: bcv_equivalent_label,
+      account_bcv_equivalent_value: bcv_equivalent_value,
     }, status: :ok
   end
 

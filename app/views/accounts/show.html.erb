@@ -56,10 +56,14 @@
     <% end %>
     <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:col-span-2">
       <p class="text-xs font-bold uppercase tracking-wider text-slate-400">Saldo</p>
-      <p class="mt-2 text-2xl font-extrabold tracking-tight text-slate-800" data-account-current-balance="true"><%= format_money(@account.balance, unit: @account.currency_symbol) %></p>
+      <p class="mt-2 text-2xl font-extrabold tracking-tight text-slate-800"
+         data-account-current-balance="true"
+         data-balance-value="<%= @account.balance.to_d.to_s('F') %>"><%= format_money(@account.balance, unit: @account.currency_symbol) %></p>
       <% if @account.currency == 'VES' && @bcv_rate.present? && @bcv_rate.to_d.positive? %>
         <% usd_equivalent = @account.balance.to_d / @bcv_rate.to_d %>
-        <p class="mt-1 text-xs text-slate-500" data-account-current-bcv-equivalent="true">Aprox. <%= format_money(usd_equivalent, unit: '$') %> (BCV)</p>
+        <p class="mt-1 text-xs text-slate-500"
+           data-account-current-bcv-equivalent="true"
+           data-bcv-equivalent-value="<%= usd_equivalent.to_d.to_s('F') %>">Aprox. <%= format_money(usd_equivalent, unit: '$') %> (BCV)</p>
       <% end %>
       <p class="mt-4 text-xs font-bold uppercase tracking-wider text-slate-400">Estado</p>
       <span class="mt-2 inline-flex items-center rounded-lg px-2.5 py-1 text-xs font-semibold <%= @account.active? ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600' %>">
@@ -749,19 +753,27 @@
           if (!response.ok || !data.success) return;
 
           const balanceLabel = String(data.account_balance_label || '').trim();
-          if (balanceLabel) {
+          const balanceValue = String(data.account_balance_value || '').trim();
+          if (balanceLabel && balanceValue) {
             const balanceNode = verifyRoot.querySelector('[data-account-current-balance="true"]');
-            if (balanceNode && balanceNode.textContent !== balanceLabel) {
-              balanceNode.textContent = balanceLabel;
+            if (balanceNode) {
+              const currentBalanceValue = String(balanceNode.dataset.balanceValue || '').trim();
+              if (currentBalanceValue !== balanceValue) {
+                balanceNode.textContent = balanceLabel;
+                balanceNode.dataset.balanceValue = balanceValue;
+              }
             }
           }
 
           const bcvNode = verifyRoot.querySelector('[data-account-current-bcv-equivalent="true"]');
           if (bcvNode) {
             const bcvEquivalentLabel = String(data.account_bcv_equivalent_label || '').trim();
-            const nextBcvText = bcvEquivalentLabel ? `Aprox. ${bcvEquivalentLabel} (BCV)` : '';
-            if (bcvNode.textContent !== nextBcvText) {
+            const bcvEquivalentValue = String(data.account_bcv_equivalent_value || '').trim();
+            const currentBcvEquivalentValue = String(bcvNode.dataset.bcvEquivalentValue || '').trim();
+            if (currentBcvEquivalentValue !== bcvEquivalentValue) {
+              const nextBcvText = bcvEquivalentLabel ? `Aprox. ${bcvEquivalentLabel} (BCV)` : '';
               bcvNode.textContent = nextBcvText;
+              bcvNode.dataset.bcvEquivalentValue = bcvEquivalentValue;
             }
           }
 
