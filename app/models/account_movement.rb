@@ -22,6 +22,10 @@ class AccountMovement < ApplicationRecord
   belongs_to :account
   belongs_to :account_settlement, optional: true
   belongs_to :cambio_efectivo, optional: true
+  has_many :matched_bank_movement_verifications,
+           class_name: "BankMovementVerification",
+           foreign_key: :matched_account_movement_id,
+           inverse_of: :matched_account_movement
 
   attr_accessor :allow_negative_balance
 
@@ -33,6 +37,7 @@ class AccountMovement < ApplicationRecord
   validate :payment_method_rules
   validate :reference_format_rules
 
+  before_destroy :detach_bank_movement_verifications
   after_commit :refresh_account_balance
 
   def movement_kind_label
@@ -51,6 +56,15 @@ class AccountMovement < ApplicationRecord
 
   def refresh_account_balance
     Account.find_by(id: account_id)&.recalculate_balance!
+  end
+
+  def detach_bank_movement_verifications
+    matched_bank_movement_verifications.update_all(
+      matched_account_movement_id: nil,
+      match_status: "unmatched",
+      match_note: "Movimiento del sistema eliminado.",
+      updated_at: Time.current,
+    )
   end
 
   def payment_method_rules

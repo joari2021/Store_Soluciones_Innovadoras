@@ -704,7 +704,7 @@ class VentasController < ApplicationController
 
     redirect_to historial_ventas_path,
                 notice: "Venta eliminada exitosamente junto con sus registros asociados."
-  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotDestroyed => e
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotDestroyed, ActiveRecord::InvalidForeignKey => e
     redirect_to historial_ventas_path,
                 alert: e.message.presence || "No se pudo eliminar la venta."
   end
