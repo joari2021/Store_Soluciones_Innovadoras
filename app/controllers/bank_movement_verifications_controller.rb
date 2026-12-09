@@ -113,6 +113,15 @@ class BankMovementVerificationsController < ApplicationController
     movement = verification.matched_account_movement
     return render json: { success: false, error: "Este movimiento no tiene coincidencia en el sistema." }, status: :unprocessable_entity if movement.blank?
 
+    verified_in_origin_directly = movement.verified? && movement.verified_source.to_s != "bank_verification"
+    if verified_in_origin_directly
+      return render json: {
+        success: false,
+        error: "Este movimiento ya esta verificado directamente en la cuenta origen.",
+        locked_for_origin_toggle: true,
+      }, status: :unprocessable_entity
+    end
+
     requested_verified = if params.key?(:verified)
                            ActiveModel::Type::Boolean.new.cast(params[:verified])
                          else
@@ -131,6 +140,14 @@ class BankMovementVerificationsController < ApplicationController
       verified: movement.verified?,
       verified_source: movement.verified_source,
       verified_origin: movement.verified? && movement.verified_source.to_s == "bank_verification",
+      locked_for_origin_toggle: false,
+      row_state: if movement.verified? && movement.verified_source.to_s == "bank_verification"
+                   "verified_origin"
+                 elsif movement.verified?
+                   "verified_manual"
+                 else
+                   "pending"
+                 end,
     }, status: :ok
   rescue StandardError => e
     render json: { success: false, error: e.message }, status: :unprocessable_entity
