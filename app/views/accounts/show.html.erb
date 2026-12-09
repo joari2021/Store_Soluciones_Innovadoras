@@ -557,6 +557,26 @@
       const endpointForToggle = (movementId) => `/cuentas/${accountId}/movimientos/${movementId}/toggle-verified`;
       const endpointForRange = () => `/cuentas/${accountId}/movimientos/verificar-por-rango`;
 
+      const currentHistoryQuery = () => {
+        const params = new URLSearchParams();
+        const fromInput = verifyRoot.querySelector('#account_movement_filter_from');
+        const toInput = verifyRoot.querySelector('#account_movement_filter_to');
+        const verifiedSelect = verifyRoot.querySelector('#account_movement_filter_verified');
+        const pagination = verifyRoot.querySelector('[data-movements-pagination="true"]');
+
+        const fromValue = String(fromInput?.value || '').trim();
+        const toValue = String(toInput?.value || '').trim();
+        const verifiedValue = String(verifiedSelect?.value || '').trim();
+        const currentPage = String(pagination?.dataset.currentPage || '').trim();
+
+        if (fromValue) params.set('fecha_desde', fromValue);
+        if (toValue) params.set('fecha_hasta', toValue);
+        if (verifiedValue && verifiedValue !== 'all') params.set('verificado', verifiedValue);
+        if (currentPage && currentPage !== '1') params.set('page', currentPage);
+
+        return params;
+      };
+
       const reloadHistoryFrame = () => {
         if (pollingState.frameReloadInFlight) return;
         if (pollingState.verifyInFlight || pollingState.editInFlight) return;
@@ -567,9 +587,11 @@
         pollingState.frameReloadInFlight = true;
         pollingState.suppressUntil = Date.now() + 3500;
 
-        const currentUrl = new URL(window.location.href);
+        const frameUrl = new URL(`/cuentas/${accountId}`, window.location.origin);
+        const query = currentHistoryQuery();
+        query.forEach((value, key) => frameUrl.searchParams.set(key, value));
         if (window.Turbo?.visit) {
-          window.Turbo.visit(currentUrl.toString(), { frame: 'account_movements_history' });
+          window.Turbo.visit(frameUrl.toString(), { frame: 'account_movements_history' });
         } else {
           window.location.reload();
         }
