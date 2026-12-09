@@ -153,11 +153,6 @@
                                  else
                                    'pending'
                                  end %>
-                    <% status_class = case row.match_status
-                                    when "matched" then "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200"
-                                    when "multiple_matches" then "bg-amber-100 text-amber-700 ring-1 ring-amber-200"
-                                    else "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
-                                    end %>
                     <% row_color_class = case row_state
                                        when 'verified_origin' then 'bg-emerald-100 hover:bg-emerald-200/80'
                                        when 'verified_manual' then 'bg-amber-100 hover:bg-amber-200/80'
@@ -177,55 +172,14 @@
                       <td class="px-4 py-3 min-w-[22rem] text-slate-700"><%= row.description %></td>
                       <td class="px-4 py-3 whitespace-nowrap text-slate-600"><%= row.reference.presence || '-' %></td>
                       <td class="px-4 py-3 whitespace-nowrap text-right font-bold <%= amount_class %>"><%= format_money(amount_abs_value, unit: amount_sign) %></td>
-                      <td class="px-4 py-3 whitespace-nowrap">
-                        <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold <%= status_class %>"><%= row.match_status_label %></span>
+                      <td class="px-4 py-3 whitespace-nowrap" data-match-status-cell="true">
+                        <%= render 'match_status_badge', row: row %>
                       </td>
-                      <td class="px-4 py-3">
-                        <% if matched_movement.present? %>
-                          <% badge_meta = @business_badges_by_id.to_h[matched_movement.account&.business_id] %>
-                          <div class="space-y-1">
-                            <% if badge_meta.present? %>
-                              <span class="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 <%= badge_meta[:class_name] %>"><%= badge_meta[:label] %></span>
-                            <% end %>
-                            <p class="text-xs font-semibold text-slate-700">Cuenta: <%= matched_movement.account&.name.to_s.presence || 'Cuenta' %></p>
-                            <p class="text-xs text-slate-500"><%= matched_movement.occurred_at.in_time_zone('America/Caracas').strftime('%d/%m/%Y %H:%M') %> · Ref <%= matched_movement.reference.presence || '-' %></p>
-                            <%= link_to 'Ver movimiento', account_path(matched_movement.account_id, movement_id: matched_movement.id), class: 'inline-flex items-center rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-700 hover:bg-sky-100' %>
-                          </div>
-                        <% else %>
-                          <p class="text-xs text-slate-500"><%= row.match_note.presence || 'Sin coincidencia automatica.' %></p>
-                        <% end %>
+                      <td class="px-4 py-3" data-system-movement-cell="true">
+                        <%= render 'system_movement_cell', row: row, business_badges_by_id: @business_badges_by_id %>
                       </td>
-                      <td class="px-4 py-3 text-right">
-                        <% if matched_movement.present? %>
-                          <% source_origin = verified_origin %>
-                          <% origin_locked = verified_manual %>
-                          <% origin_tooltip = if origin_locked
-                                              'Este movimiento ya esta verificado directamente en la cuenta origen.'
-                                            elsif source_origin
-                                              'Movimiento verificado en origen'
-                                            else
-                                              'Verificar movimiento en origen'
-                                            end %>
-                          <button type="button"
-                                class="js-icon-tooltip inline-flex h-8 w-8 items-center justify-center rounded-lg border shadow-sm transition-colors <%= if origin_locked
-                                  'border-amber-400 bg-amber-200 text-amber-700 opacity-70 cursor-not-allowed'
-                                elsif source_origin
-                                  'border-fuchsia-400 bg-fuchsia-100 text-fuchsia-700 hover:bg-fuchsia-200'
-                                else
-                                  'border-fuchsia-300 bg-white text-fuchsia-600 hover:bg-fuchsia-50'
-                                end %>"
-                                data-verify-origin="true"
-                                data-verify-origin-url="<%= verify_origin_bank_movement_verification_path(row) %>"
-                                data-verified-origin="<%= source_origin ? 'true' : 'false' %>"
-                                data-origin-locked="<%= origin_locked ? 'true' : 'false' %>"
-                                data-tooltip="<%= origin_tooltip %>"
-                                data-tooltip-side="left"
-                                aria-label="<%= origin_tooltip %>">
-                            <i data-lucide="star" class="h-4 w-4 <%= source_origin ? 'fill-current' : '' %>"></i>
-                          </button>
-                        <% else %>
-                          <span class="text-xs text-slate-400">-</span>
-                        <% end %>
+                      <td class="px-4 py-3 text-right" data-row-actions-cell="true">
+                        <%= render 'origin_action_cell', row: row %>
                       </td>
                     </tr>
                   <% end %>
@@ -483,6 +437,21 @@
               const rowState = String(rowData.row_state || 'pending');
               applyRowStateToElement(row, rowState);
 
+              const statusCell = row.querySelector('[data-match-status-cell="true"]');
+              if (statusCell && typeof rowData.status_badge_html === 'string') {
+                statusCell.innerHTML = rowData.status_badge_html;
+              }
+
+              const systemCell = row.querySelector('[data-system-movement-cell="true"]');
+              if (systemCell && typeof rowData.system_cell_html === 'string') {
+                systemCell.innerHTML = rowData.system_cell_html;
+              }
+
+              const actionCell = row.querySelector('[data-row-actions-cell="true"]');
+              if (actionCell && typeof rowData.actions_cell_html === 'string') {
+                actionCell.innerHTML = rowData.actions_cell_html;
+              }
+
               const button = row.querySelector('[data-verify-origin="true"]');
               if (!button) return;
               applyOriginButtonState(button, {
@@ -490,6 +459,7 @@
                 originLocked: Boolean(rowData.locked_for_origin_toggle),
               });
             });
+            window.lucide?.createIcons?.();
             refreshImportBulkButtons();
           } catch (_error) {
             // Silent polling failure: do not disturb user workflows.

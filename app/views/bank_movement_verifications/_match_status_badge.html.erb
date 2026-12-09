@@ -1,0 +1,6 @@
+<% status_class = case row.match_status
+                  when "matched" then "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-200"
+                  when "multiple_matches" then "bg-amber-100 text-amber-700 ring-1 ring-amber-200"
+                  else "bg-slate-100 text-slate-600 ring-1 ring-slate-200"
+                  end %>
+<span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold <%= status_class %>"><%= row.match_status_label %></span>

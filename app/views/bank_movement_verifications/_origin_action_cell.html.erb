@@ -1,0 +1,31 @@
+<% matched_movement = row.matched_account_movement %>
+<% if matched_movement.present? %>
+  <% source_origin = matched_movement.verified? && matched_movement.verified_source.to_s == 'bank_verification' %>
+  <% origin_locked = matched_movement.verified? && matched_movement.verified_source.to_s != 'bank_verification' %>
+  <% origin_tooltip = if origin_locked
+                        'Este movimiento ya esta verificado directamente en la cuenta origen.'
+                      elsif source_origin
+                        'Movimiento verificado en origen'
+                      else
+                        'Verificar movimiento en origen'
+                      end %>
+  <button type="button"
+          class="js-icon-tooltip inline-flex h-8 w-8 items-center justify-center rounded-lg border shadow-sm transition-colors <%= if origin_locked
+            'border-amber-400 bg-amber-200 text-amber-700 opacity-70 cursor-not-allowed'
+          elsif source_origin
+            'border-fuchsia-400 bg-fuchsia-100 text-fuchsia-700 hover:bg-fuchsia-200'
+          else
+            'border-fuchsia-300 bg-white text-fuchsia-600 hover:bg-fuchsia-50'
+          end %>"
+          data-verify-origin="true"
+          data-verify-origin-url="<%= verify_origin_bank_movement_verification_path(row) %>"
+          data-verified-origin="<%= source_origin ? 'true' : 'false' %>"
+          data-origin-locked="<%= origin_locked ? 'true' : 'false' %>"
+          data-tooltip="<%= origin_tooltip %>"
+          data-tooltip-side="left"
+          aria-label="<%= origin_tooltip %>">
+    <i data-lucide="star" class="h-4 w-4 <%= source_origin ? 'fill-current' : '' %>"></i>
+  </button>
+<% else %>
+  <span class="text-xs text-slate-400">-</span>
+<% end %>

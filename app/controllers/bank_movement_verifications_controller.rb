@@ -110,20 +110,57 @@ class BankMovementVerificationsController < ApplicationController
     verification_ids = Array(params[:ids]).map(&:to_i).select(&:positive?).uniq
     return render json: { success: true, rows: {} }, status: :ok if verification_ids.blank?
 
-    verifications = BankMovementVerification
-      .includes(:matched_account_movement)
-      .where(id: verification_ids)
+    verifications = BankMovementVerification.where(id: verification_ids).index_by(&:id)
 
-    rows = verifications.each_with_object({}) do |verification, hash|
+    # Reconciles rows that were not matched yet so polling can surface new matches.
+    verification_ids.each do |verification_id|
+      verification = verifications[verification_id]
+      next if verification.blank?
+      next if verification.match_status == "matched"
+
+      previous_state = [verification.match_status, verification.matched_account_movement_id, verification.match_note.to_s]
+      verification.resolve_system_match!
+      current_state = [verification.match_status, verification.matched_account_movement_id, verification.match_note.to_s]
+      verification.save! if current_state != previous_state
+    end
+
+    hydrated_verifications = BankMovementVerification
+      .includes(matched_account_movement: { account: :business })
+      .where(id: verification_ids)
+      .index_by(&:id)
+
+    business_badges = build_business_badges_by_id
+
+    rows = verification_ids.each_with_object({}) do |verification_id, hash|
+      verification = hydrated_verifications[verification_id]
+      next if verification.blank?
+
       row_state = movement_row_state_for(verification.matched_account_movement)
       hash[verification.id] = {
         row_state: row_state,
         verified_origin: row_state == "verified_origin",
         locked_for_origin_toggle: row_state == "verified_manual",
+        status_badge_html: render_to_string(
+          partial: "bank_movement_verifications/match_status_badge",
+          formats: [:html],
+          locals: { row: verification },
+        ),
+        system_cell_html: render_to_string(
+          partial: "bank_movement_verifications/system_movement_cell",
+          formats: [:html],
+          locals: { row: verification, business_badges_by_id: business_badges },
+        ),
+        actions_cell_html: render_to_string(
+          partial: "bank_movement_verifications/origin_action_cell",
+          formats: [:html],
+          locals: { row: verification },
+        ),
       }
     end
 
     render json: { success: true, rows: rows }, status: :ok
+  rescue StandardError => e
+    render json: { success: false, error: e.message }, status: :unprocessable_entity
   end
 
   def verify_origin
