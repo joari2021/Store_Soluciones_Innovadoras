@@ -557,6 +557,7 @@
         frameReloadInFlight: false,
         lastActionIntentAt: 0,
         lastAutoReloadLatestMovementId: 0,
+        lastScopeSignature: '',
       };
       window.accountMovementPollingState = pollingState;
 
@@ -612,6 +613,7 @@
         if (!(frame instanceof Element)) return;
         if (frame.id !== 'account_movements_history') return;
         pollingState.frameReloadInFlight = false;
+        pollingState.lastScopeSignature = '';
       });
 
       const parseFilterDate = (value) => {
@@ -742,6 +744,16 @@
           .filter((id) => Number.isInteger(id) && id > 0);
 
         const query = new URLSearchParams();
+        const historyQuery = currentHistoryQuery();
+        historyQuery.forEach((value, key) => query.set(key, value));
+
+        const pagination = verifyRoot.querySelector('[data-movements-pagination="true"]');
+        const currentPage = String(pagination?.dataset.currentPage || '1').trim() || '1';
+        const itemsPerPage = Number(pagination?.dataset.itemsPerPage || 100);
+
+        query.set('scope_sync', '1');
+        query.set('page', currentPage);
+        query.set('items', String(Number.isFinite(itemsPerPage) && itemsPerPage > 0 ? itemsPerPage : 100));
         ids.forEach((id) => query.append('ids[]', String(id)));
 
         try {
@@ -751,6 +763,17 @@
           });
           const data = await response.json().catch(() => ({}));
           if (!response.ok || !data.success) return;
+
+          const nextScopeSignature = String(data.scope_signature || '').trim();
+          if (nextScopeSignature) {
+            if (!pollingState.lastScopeSignature) {
+              pollingState.lastScopeSignature = nextScopeSignature;
+            } else if (pollingState.lastScopeSignature !== nextScopeSignature) {
+              pollingState.lastScopeSignature = nextScopeSignature;
+              reloadHistoryFrame();
+              return;
+            }
+          }
 
           const balanceLabel = String(data.account_balance_label || '').trim();
           const balanceValue = String(data.account_balance_value || '').trim();
@@ -775,23 +798,6 @@
               bcvNode.textContent = nextBcvText;
               bcvNode.dataset.bcvEquivalentValue = bcvEquivalentValue;
             }
-          }
-
-          const latestMovementId = Number(data.latest_movement_id || 0);
-          const highestVisibleMovementId = ids.reduce((acc, id) => (id > acc ? id : acc), 0);
-          if (latestMovementId > highestVisibleMovementId) {
-            const pagination = verifyRoot.querySelector('[data-movements-pagination="true"]');
-            const currentPage = String(pagination?.dataset.currentPage || '1').trim() || '1';
-            const query = currentHistoryQuery();
-            const hasActiveFilters = query.has('fecha_desde') || query.has('fecha_hasta') || query.has('verificado');
-            const shouldAutoReload = currentPage === '1' && !hasActiveFilters;
-            const lastAutoReloadLatestMovementId = Number(pollingState.lastAutoReloadLatestMovementId || 0);
-
-            if (shouldAutoReload && latestMovementId > lastAutoReloadLatestMovementId) {
-              pollingState.lastAutoReloadLatestMovementId = latestMovementId;
-              reloadHistoryFrame();
-            }
-            return;
           }
 
           const payload = data.rows || {};

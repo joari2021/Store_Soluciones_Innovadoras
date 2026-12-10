@@ -545,6 +545,7 @@ class AccountsController < ApplicationController
   def movement_statuses
     movement_ids = Array(params[:ids]).map(&:to_i).select(&:positive?).uniq
     latest_movement_id = @account.account_movements.maximum(:id).to_i
+    scope_signature = nil
     account = @account.reload
     account_balance = account.balance.to_d
     account_balance_label = helpers.format_money(account_balance, unit: account.currency_symbol)
@@ -559,11 +560,55 @@ class AccountsController < ApplicationController
       bcv_equivalent_value = usd_equivalent.to_s("F")
     end
 
+    scope_sync_requested = ActiveModel::Type::Boolean.new.cast(params[:scope_sync])
+    if scope_sync_requested
+      filtered_scope = @account.account_movements
+
+      from_date = parse_filter_date(params[:fecha_desde])
+      to_date = parse_filter_date(params[:fecha_hasta])
+      if from_date.present? && to_date.present? && from_date > to_date
+        from_date, to_date = to_date, from_date
+      end
+
+      if from_date.present?
+        filtered_scope = filtered_scope.where("occurred_at >= ?", from_date.in_time_zone("America/Caracas").beginning_of_day)
+      end
+
+      if to_date.present?
+        filtered_scope = filtered_scope.where("occurred_at <= ?", to_date.in_time_zone("America/Caracas").end_of_day)
+      end
+
+      verified_filter = normalize_verified_filter(params[:verificado])
+      if @account.account_type == "bank_account"
+        case verified_filter
+        when "verified"
+          filtered_scope = filtered_scope.where(verified: true)
+        when "unverified"
+          filtered_scope = filtered_scope.where(verified: false)
+        end
+      end
+
+      current_page = params[:page].to_i
+      current_page = 1 if current_page < 1
+      per_page = params[:items].to_i
+      per_page = 100 if per_page < 1
+      per_page = [per_page, 200].min
+
+      page_ids = filtered_scope
+                 .order(occurred_at: :desc, id: :desc)
+                 .offset((current_page - 1) * per_page)
+                 .limit(per_page)
+                 .pluck(:id)
+
+      scope_signature = Digest::SHA256.hexdigest(page_ids.join(","))
+    end
+
     if movement_ids.blank?
       return render json: {
                success: true,
                rows: {},
                latest_movement_id: latest_movement_id,
+               scope_signature: scope_signature,
                account_balance_label: account_balance_label,
                account_balance_value: account_balance_value,
                account_bcv_equivalent_label: bcv_equivalent_label,
@@ -588,6 +633,7 @@ class AccountsController < ApplicationController
       success: true,
       rows: rows,
       latest_movement_id: latest_movement_id,
+      scope_signature: scope_signature,
       account_balance_label: account_balance_label,
       account_balance_value: account_balance_value,
       account_bcv_equivalent_label: bcv_equivalent_label,
