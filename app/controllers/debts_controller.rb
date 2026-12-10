@@ -3180,6 +3180,29 @@ class DebtsController < ApplicationController
     effective_token = token.to_s.strip
     return [] if effective_token.blank?
 
+    # Fast path: modern group tokens are persisted and indexed.
+    # Avoid loading and filtering large debt scopes in Ruby.
+    if effective_token.start_with?('grp_')
+      scope = current_business
+              .debts
+              .excluding_service_cost_records
+              .where(debt_kind: debt_kind, group_token: effective_token)
+              .includes(:venta)
+
+      normalized_currency = currency.to_s.strip.upcase
+      if normalized_currency.present?
+        scope = scope.where(currency: group_scope_currencies_for(currency: normalized_currency, debt_kind: debt_kind))
+      end
+
+      if cliente_id.present?
+        scope = scope.where(cliente_id: cliente_id)
+      elsif !cliente_id.nil?
+        scope = scope.where(cliente_id: nil)
+      end
+
+      return sort_debts(scope.to_a)
+    end
+
     scope = current_business
             .debts
             .excluding_service_cost_records
