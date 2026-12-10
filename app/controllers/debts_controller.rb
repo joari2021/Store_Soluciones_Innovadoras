@@ -450,8 +450,8 @@ class DebtsController < ApplicationController
     payments_scope = DebtPayment.where(debt_id: @grouped_debts.map(&:id))
     @show_last_payment_at = payments_scope.order(occurred_at: :desc, created_at: :desc).limit(1).pick(:occurred_at)
 
-    payment_week_starts = payment_week_starts_for_scope(payments_scope)
-    @cashea_payment_week_starts = @show_weekly_summary_enabled ? payment_week_starts : []
+    payment_week_starts = @show_weekly_summary_enabled ? payment_week_starts_for_scope(payments_scope) : []
+    @cashea_payment_week_starts = payment_week_starts
     @cashea_visible_payment_week_starts = @show_weekly_summary_enabled ? payment_week_starts.first(1) : []
     @cashea_next_payment_week_start = if @show_weekly_summary_enabled
                                         payment_week_starts[@cashea_visible_payment_week_starts.length]
@@ -3075,7 +3075,7 @@ class DebtsController < ApplicationController
                 .debts
                 .excluding_service_cost_records
                 .where(debt_kind: debt.debt_kind, group_token: debt.group_token, currency: currencies)
-                .includes(:debt_payments, :venta)
+                .includes(:venta)
 
       return grouped.to_a if grouped.exists?
     end
@@ -3092,7 +3092,7 @@ class DebtsController < ApplicationController
       grouped = grouped.where(cliente_id: nil) if debt.cliente_id.blank?
 
       matched = grouped
-                .includes(:debt_payments, :venta)
+                .includes(:venta)
                 .to_a
                 .select { |candidate| debt_group_token(candidate).to_s.strip == effective_token }
 
@@ -3105,7 +3105,7 @@ class DebtsController < ApplicationController
     grouped = current_business
               .debts
               .where(cliente_id: debt.cliente_id, debt_kind: debt.debt_kind)
-              .includes(:debt_payments, :venta)
+              .includes(:venta)
               .select { |candidate| candidate.group_root_debt_id == root_id }
 
     grouped.presence || [debt]
@@ -3142,7 +3142,7 @@ class DebtsController < ApplicationController
             .debts
             .excluding_service_cost_records
             .where(debt_kind: debt.debt_kind, currency: params[:group_currency].to_s.upcase)
-          .includes(:debt_payments, :venta)
+          .includes(:venta)
 
     cliente_param = params[:group_cliente_id].to_s
     if cliente_param == 'none'
@@ -3184,7 +3184,7 @@ class DebtsController < ApplicationController
             .debts
             .excluding_service_cost_records
             .where(debt_kind: debt_kind)
-            .includes(:debt_payments, :venta)
+            .includes(:venta)
 
     normalized_currency = currency.to_s.strip.upcase
     if normalized_currency.present?
