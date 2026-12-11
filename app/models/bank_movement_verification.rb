@@ -65,11 +65,19 @@ class BankMovementVerification < ApplicationRecord
   private
 
   def normalize_reference
-    self.reference = reference.to_s.strip.presence
+    self.reference = normalized_reference_value(reference)
   end
 
   def normalized_reference_value(value)
-    value.to_s.strip.presence
+    raw_value = value.to_s.strip
+    return nil if raw_value.blank?
+
+    digits_only = raw_value.gsub(/\D/, "")
+    if digits_only.present? && digits_only.length <= 3
+      return digits_only.rjust(4, "0")
+    end
+
+    raw_value
   end
 
   def reference_last_four_value(value)
