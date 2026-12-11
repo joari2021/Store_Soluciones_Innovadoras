@@ -1,0 +1,174 @@
+<section class="space-y-6 fade-in">
+  <div class="rounded-3xl border border-indigo-100 bg-gradient-to-r from-indigo-50 via-white to-sky-50 p-5 shadow-sm md:p-6">
+    <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-slate-800">Control de botellas</h1>
+        <p class="mt-1 text-sm text-slate-500">Selecciona el producto, indica si vas a retirar o ingresar y registra siempre el motivo.</p>
+      </div>
+      <%= link_to productos_path,
+                  class: 'inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 md:w-auto' do %>
+        <i data-lucide="arrow-left" class="h-4 w-4"></i>
+        Volver a productos
+      <% end %>
+    </div>
+  </div>
+
+  <div class="grid gap-5 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+    <div class="rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm sm:p-5">
+      <h2 class="text-base font-semibold text-slate-800">Registrar movimiento</h2>
+      <p class="mt-1 text-xs text-slate-500">Esta funcion es solo para administrador.</p>
+
+      <%= form_with url: bottle_controls_productos_path, method: :post, local: true, class: 'mt-4 space-y-3', data: { bottle_control_form: true } do %>
+        <div>
+          <label for="bottle_control_producto_id" class="block text-sm font-medium text-slate-700">Producto</label>
+          <select id="bottle_control_producto_id"
+                  name="producto_id"
+                  class="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                  data-bottle-control-product="true"
+                  required>
+            <option value="">Selecciona un producto</option>
+            <% @bottle_products.each do |producto| %>
+              <option value="<%= producto.id %>" <%= 'selected' if @selected_bottle_product_id.to_i == producto.id %>>
+                <%= producto.display_name_with_presentation %>
+              </option>
+            <% end %>
+          </select>
+          <p class="mt-1 text-xs text-slate-500">Stock disponible: <span class="font-semibold text-slate-700" data-bottle-control-available="true"><%= number_with_precision(@selected_bottle_available.to_d, precision: 2, delimiter: '.', separator: ',') %></span></p>
+        </div>
+
+        <div>
+          <p class="block text-sm font-medium text-slate-700">Accion</p>
+          <div class="mt-2 grid gap-2 sm:grid-cols-2">
+            <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">
+              <input type="radio" name="movement_kind" value="withdraw" class="h-4 w-4 border-rose-300 text-rose-600 focus:ring-rose-500" checked>
+              RETIRAR BOTELLAS
+            </label>
+            <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
+              <input type="radio" name="movement_kind" value="ingress" class="h-4 w-4 border-emerald-300 text-emerald-600 focus:ring-emerald-500">
+              INGRESAR BOTELLAS
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <label for="bottle_control_quantity" class="block text-sm font-medium text-slate-700">Cantidad</label>
+          <input id="bottle_control_quantity"
+                 name="quantity"
+                 type="text"
+                 inputmode="decimal"
+                 placeholder="0,00"
+                 class="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                 required>
+        </div>
+
+        <div>
+          <label for="bottle_control_reason" class="block text-sm font-medium text-slate-700">Motivo</label>
+          <textarea id="bottle_control_reason"
+                    name="reason"
+                    rows="2"
+                    maxlength="280"
+                    placeholder="Ej: merma, ajuste manual, devolucion, entrada por compra"
+                    class="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                    required></textarea>
+        </div>
+
+        <button type="submit" class="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700">
+          <i data-lucide="save" class="h-4 w-4"></i>
+          Registrar movimiento
+        </button>
+      <% end %>
+    </div>
+
+    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold text-slate-800">Historial de movimientos</h2>
+          <p class="mt-1 text-xs text-slate-500">Se muestran ingresos y retiros de botellas registrados.</p>
+        </div>
+      </div>
+
+      <div class="mt-4 overflow-hidden rounded-xl border border-slate-200">
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-left text-xs text-slate-700 sm:text-sm">
+            <thead class="border-b border-indigo-100 bg-indigo-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500 sm:text-xs">
+              <tr>
+                <th class="px-4 py-3">Fecha</th>
+                <th class="px-4 py-3">Producto</th>
+                <th class="px-4 py-3">Tipo</th>
+                <th class="px-4 py-3 text-right">Cantidad</th>
+                <th class="px-4 py-3">Motivo</th>
+                <th class="px-4 py-3">Registrado por</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <% if @bottle_stock_movements.any? %>
+                <% @bottle_stock_movements.each do |movement| %>
+                  <% is_withdraw = movement.movement_kind == 'withdraw' %>
+                  <tr>
+                    <td class="whitespace-nowrap px-4 py-3 text-slate-500"><%= movement.occurred_at&.in_time_zone('America/Caracas')&.strftime('%d-%m-%Y %I:%M %p') %></td>
+                    <td class="px-4 py-3 font-medium text-slate-800"><%= movement.producto&.display_name_with_presentation || 'Producto eliminado' %></td>
+                    <td class="whitespace-nowrap px-4 py-3">
+                      <% if is_withdraw %>
+                        <span class="inline-flex items-center rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 ring-1 ring-rose-200">Retiro</span>
+                      <% else %>
+                        <span class="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200">Ingreso</span>
+                      <% end %>
+                    </td>
+                    <td class="whitespace-nowrap px-4 py-3 text-right font-semibold <%= is_withdraw ? 'text-rose-700' : 'text-emerald-700' %>">
+                      <%= is_withdraw ? '-' : '+' %><%= number_with_precision(movement.quantity.to_d, precision: 2, delimiter: '.', separator: ',') %>
+                    </td>
+                    <td class="px-4 py-3 text-slate-600"><%= movement.reason.to_s.strip.presence || '-' %></td>
+                    <td class="px-4 py-3"><%= movement.user&.display_name || movement.user&.username || 'Usuario eliminado' %></td>
+                  </tr>
+                <% end %>
+              <% else %>
+                <tr>
+                  <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">Aun no hay movimientos de botellas registrados.</td>
+                </tr>
+              <% end %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script id="bottle-control-products-payload" type="application/json">
+  <%= raw(@bottle_products_payload.to_json) %>
+</script>
+<script>
+  (() => {
+    const scriptNode = document.getElementById('bottle-control-products-payload');
+    const form = document.querySelector("[data-bottle-control-form='true']");
+    if (!scriptNode || !form) return;
+
+    let products = [];
+    try {
+      products = JSON.parse(scriptNode.textContent || '[]');
+    } catch (_error) {
+      products = [];
+    }
+
+    const productSelect = form.querySelector("[data-bottle-control-product='true']");
+    const availableNode = form.querySelector("[data-bottle-control-available='true']");
+    if (!productSelect || !availableNode) return;
+
+    const formatAvailable = (value) => {
+      const numeric = Number(value || 0);
+      return numeric.toLocaleString('es-VE', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2,
+      });
+    };
+
+    const refreshAvailable = () => {
+      const selectedId = Number(productSelect.value || 0);
+      const selectedProduct = products.find((item) => Number(item.id) === selectedId);
+      availableNode.textContent = formatAvailable(selectedProduct?.available || 0);
+    };
+
+    productSelect.addEventListener('change', refreshAvailable);
+    refreshAvailable();
+  })();
+</script>

@@ -14,6 +14,7 @@ class User < ApplicationRecord
   has_many :closed_cash_shifts, class_name: 'CashShift', foreign_key: :closed_by_id, inverse_of: :closed_by,
                                 dependent: :nullify
   has_many :product_usages, dependent: :restrict_with_error
+  has_many :bottle_stock_movements, dependent: :restrict_with_error
   has_many :inventory_audits, dependent: :nullify
 
   has_one_attached :avatar

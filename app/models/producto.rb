@@ -12,6 +12,7 @@ class Producto < ApplicationRecord
   has_many :stock_lots, dependent: :destroy
   has_many :stock_lot_variations, through: :stock_lots
   has_many :product_usages, dependent: :destroy
+  has_many :bottle_stock_movements, dependent: :restrict_with_error
   has_many :venta_items, dependent: :nullify
   has_many :ventas, through: :venta_items
   has_many :service_product_expenses, dependent: :nullify

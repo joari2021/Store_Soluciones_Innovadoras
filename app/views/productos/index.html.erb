@@ -9,6 +9,13 @@
       </div>
       <div class="flex w-full flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
         <% if can_unpack %>
+          <% if current_user_admin? %>
+            <%= link_to bottle_controls_productos_path,
+                        class: 'inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-sm font-medium text-indigo-700 shadow-sm transition-all hover:bg-indigo-100 sm:w-auto' do %>
+              <i data-lucide="wine" class="h-4 w-4"></i>
+              Control botellas
+            <% end %>
+          <% end %>
           <%= link_to internal_usages_productos_path,
                       class: 'inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-700 shadow-sm transition-all hover:bg-emerald-100 sm:w-auto' do %>
             <i data-lucide="notebook-pen" class="h-4 w-4"></i>

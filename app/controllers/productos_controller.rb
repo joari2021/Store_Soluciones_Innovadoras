@@ -809,6 +809,109 @@ class ProductosController < ApplicationController
     end
   end
 
+  def bottle_controls
+    @bottle_products = current_business.productos
+                                      .includes(:product_variations, :stock_lot_variations, :stock_lots)
+                                      .order(Arel.sql('LOWER(productos.descripcion) ASC'))
+
+    @selected_bottle_product_id = params[:producto_id].to_i if params[:producto_id].present?
+    @selected_bottle_product = @bottle_products.find { |producto| producto.id == @selected_bottle_product_id }
+    @selected_bottle_variation = @selected_bottle_product&.product_variations&.sort_by(&:id)&.first
+    @selected_bottle_available = if @selected_bottle_product.present? && @selected_bottle_variation.present?
+                                   available_variation_quantity(producto: @selected_bottle_product, variation: @selected_bottle_variation).to_d
+                                 else
+                                   0.to_d
+                                 end
+
+    @bottle_stock_movements = current_business.bottle_stock_movements
+                                              .includes(:producto, :user)
+                                              .order(created_at: :desc, id: :desc)
+                                              .limit(250)
+
+    @bottle_products_payload = @bottle_products.map do |producto|
+      variation = producto.product_variations.sort_by(&:id).first
+      available = if variation.present?
+                    available_variation_quantity(producto: producto, variation: variation).to_d
+                  else
+                    0.to_d
+                  end
+
+      {
+        id: producto.id,
+        name: producto.display_name_with_presentation,
+        variation_id: variation&.id,
+        available: available.to_f,
+      }
+    end
+  end
+
+  def create_bottle_control
+    producto = current_business.productos.find_by(id: bottle_control_params[:producto_id])
+    return redirect_to bottle_controls_productos_path, alert: 'Producto no encontrado.' if producto.blank?
+
+    variation = producto.product_variations.order(:id).first
+    if variation.blank?
+      return redirect_to bottle_controls_productos_path(producto_id: producto.id),
+                         alert: 'El producto seleccionado no tiene variaciones configuradas.'
+    end
+
+    movement_kind = bottle_control_params[:movement_kind].to_s
+    unless BottleStockMovement::MOVEMENT_KINDS.include?(movement_kind)
+      return redirect_to bottle_controls_productos_path(producto_id: producto.id),
+                         alert: 'Selecciona una accion valida: retirar o ingresar.'
+    end
+
+    quantity = parse_unpack_decimal(bottle_control_params[:quantity]).to_d.round(3)
+    if quantity <= 0
+      return redirect_to bottle_controls_productos_path(producto_id: producto.id),
+                         alert: 'Indica una cantidad valida mayor a cero.'
+    end
+
+    reason = bottle_control_params[:reason].to_s.strip
+    if reason.blank?
+      return redirect_to bottle_controls_productos_path(producto_id: producto.id),
+                         alert: 'Debes indicar el motivo del movimiento.'
+    end
+
+    movement = current_business.bottle_stock_movements.new(
+      producto: producto,
+      product_variation: variation,
+      user: Current.user,
+      movement_kind: movement_kind,
+      quantity: quantity,
+      reason: reason,
+      occurred_at: Time.current,
+    )
+
+    ActiveRecord::Base.transaction do
+      if movement.withdraw?
+        lot_breakdown = producto.consume_variation_stock_with_breakdown!(variation_id: variation.id, quantity_units: quantity)
+        movement.stock_lot_breakdown = lot_breakdown.map do |entry|
+          {
+            'stock_lot_id' => entry[:stock_lot_id].to_i,
+            'quantity' => entry[:quantity].to_d.to_s('F')
+          }
+        end
+      else
+        stock_lot = create_bottle_ingress_stock_lot!(producto: producto, variation: variation, quantity: quantity, reason: reason)
+        movement.stock_lot_breakdown = [
+          {
+            'stock_lot_id' => stock_lot.id,
+            'quantity' => quantity.to_s('F')
+          }
+        ]
+      end
+
+      movement.save!
+    end
+
+    message = movement.withdraw? ? 'Retiro de botellas registrado y descontado del stock.' : 'Ingreso de botellas registrado y sumado al stock.'
+    redirect_to bottle_controls_productos_path(producto_id: producto.id), notice: message
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to bottle_controls_productos_path(producto_id: producto&.id),
+                alert: e.record&.errors&.full_messages&.to_sentence.presence || e.message
+  end
+
   def create_internal_usage
     producto = current_business.productos.find_by(id: usage_form_params[:producto_id])
     return redirect_to internal_usages_productos_path, alert: 'Producto no encontrado.' if producto.blank?
@@ -1111,6 +1214,29 @@ class ProductosController < ApplicationController
 
   def usage_form_params
     params.permit(:producto_id, :product_variation_id, :quantity, :used_on, :notes)
+  end
+
+  def bottle_control_params
+    params.permit(:producto_id, :movement_kind, :quantity, :reason)
+  end
+
+  def create_bottle_ingress_stock_lot!(producto:, variation:, quantity:, reason:)
+    lot = producto.stock_lots.create!(
+      unit_cost_usd: 0,
+      quantity_in: quantity,
+      quantity_remaining: quantity,
+      purchased_at: Time.current,
+      description: "Ingreso control botellas: #{reason.to_s.first(120)}"
+    )
+
+    lot.stock_lot_variations.create!(
+      product_variation_id: variation.id,
+      variation_description: variation.description.to_s.strip.presence || 'Unica',
+      quantity_in: quantity,
+      quantity_remaining: quantity
+    )
+
+    lot
   end
 
   def extract_allow_unpack_param
