@@ -112,14 +112,22 @@
               <p class="mt-1 text-xs text-slate-500">Subido por <%= import.uploaded_by&.display_name.presence || import.uploaded_by&.username.presence || 'Usuario' %> · <%= import.created_at.strftime('%d/%m/%Y %H:%M') %> · <%= import.pages_count %> pagina(s)</p>
             </div>
             <div class="flex flex-col items-start gap-2 md:items-end">
-              <button type="button"
-                      class="inline-flex items-center justify-center rounded-xl border border-fuchsia-300 bg-fuchsia-50 px-4 py-2 text-xs font-semibold text-fuchsia-700 shadow-sm transition-colors hover:bg-fuchsia-100 disabled:cursor-not-allowed disabled:opacity-50"
-                      data-toggle-import-origin-bulk="true"
-                      data-import-id="<%= import.id %>"
-                      data-bulk-mode="<%= bulk_mode %>"
-                      <%= 'disabled' if actionable_rows.blank? %>>
-                <%= bulk_mode == 'unverify' ? 'Desmarcar todo' : 'Marcar todo' %>
-              </button>
+              <div class="flex flex-wrap items-center gap-2 md:justify-end">
+                <button type="button"
+                        class="inline-flex items-center justify-center rounded-xl border border-fuchsia-300 bg-fuchsia-50 px-4 py-2 text-xs font-semibold text-fuchsia-700 shadow-sm transition-colors hover:bg-fuchsia-100 disabled:cursor-not-allowed disabled:opacity-50"
+                        data-toggle-import-origin-bulk="true"
+                        data-import-id="<%= import.id %>"
+                        data-bulk-mode="<%= bulk_mode %>"
+                        <%= 'disabled' if actionable_rows.blank? %>>
+                  <%= bulk_mode == 'unverify' ? 'Desmarcar todo' : 'Marcar todo' %>
+                </button>
+                <button type="button"
+                        class="inline-flex items-center justify-center rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-700 shadow-sm transition-colors hover:bg-amber-100"
+                        data-toggle-unmatched-only="true"
+                        data-filter-mode="all">
+                  Solo sin coincidencia
+                </button>
+              </div>
                 <div class="flex flex-wrap gap-2 text-xs font-semibold">
                   <span class="inline-flex items-center rounded-full bg-sky-50 px-3 py-1 text-sky-700 ring-1 ring-sky-100"><%= rows.size %> movimientos</span>
                   <span class="inline-flex items-center rounded-full bg-emerald-50 px-3 py-1 text-emerald-700 ring-1 ring-emerald-100"><%= matched_count %> conciliados</span>
@@ -165,6 +173,7 @@
                     <tr class="transition-all duration-150 <%= row_color_class %>"
                       data-bank-verification-row="true"
                       data-row-state="<%= row_state %>"
+                      data-has-match="<%= matched_movement.present? ? 'true' : 'false' %>"
                       data-import-id="<%= import.id %>"
                       data-verification-id="<%= row.id %>">
                       <td class="px-4 py-3 whitespace-nowrap text-center text-xs font-semibold text-slate-500"><%= idx + 1 %></td>
@@ -404,6 +413,46 @@
           });
         };
 
+        const applyUnmatchedFilterToSection = (section) => {
+          if (!section) return;
+          const toggleButton = section.querySelector('[data-toggle-unmatched-only="true"]');
+          if (!toggleButton) return;
+
+          const mode = String(toggleButton.dataset.filterMode || 'all');
+          const rows = Array.from(section.querySelectorAll('[data-bank-verification-row="true"]'));
+          let hiddenCount = 0;
+
+          rows.forEach((row) => {
+            const hasMatch = String(row.dataset.hasMatch || 'false') === 'true';
+            const shouldHide = mode === 'unmatched' && hasMatch;
+            row.classList.toggle('hidden', shouldHide);
+            if (shouldHide) hiddenCount += 1;
+          });
+
+          const allHidden = rows.length > 0 && hiddenCount === rows.length;
+          if (allHidden && mode === 'unmatched') {
+            toggleButton.textContent = 'Mostrar todos';
+            toggleButton.classList.remove('border-amber-300', 'bg-amber-50', 'text-amber-700', 'hover:bg-amber-100');
+            toggleButton.classList.add('border-slate-300', 'bg-slate-50', 'text-slate-700', 'hover:bg-slate-100');
+            return;
+          }
+
+          if (mode === 'unmatched') {
+            toggleButton.textContent = 'Mostrar todos';
+            toggleButton.classList.remove('border-amber-300', 'bg-amber-50', 'text-amber-700', 'hover:bg-amber-100');
+            toggleButton.classList.add('border-slate-300', 'bg-slate-50', 'text-slate-700', 'hover:bg-slate-100');
+          } else {
+            toggleButton.textContent = 'Solo sin coincidencia';
+            toggleButton.classList.remove('border-slate-300', 'bg-slate-50', 'text-slate-700', 'hover:bg-slate-100');
+            toggleButton.classList.add('border-amber-300', 'bg-amber-50', 'text-amber-700', 'hover:bg-amber-100');
+          }
+        };
+
+        const applyUnmatchedFilterAcrossSections = () => {
+          const sections = Array.from(root.querySelectorAll('[data-import-section="true"]'));
+          sections.forEach((section) => applyUnmatchedFilterToSection(section));
+        };
+
         const pollMovementStatuses = async () => {
           if (!statusesUrl) return;
           if (originToggleInFlight) return;
@@ -436,6 +485,9 @@
 
               const rowState = String(rowData.row_state || 'pending');
               applyRowStateToElement(row, rowState);
+              if (Object.prototype.hasOwnProperty.call(rowData, 'has_match')) {
+                row.dataset.hasMatch = rowData.has_match ? 'true' : 'false';
+              }
 
               const statusCell = row.querySelector('[data-match-status-cell="true"]');
               if (statusCell && typeof rowData.status_badge_html === 'string') {
@@ -461,6 +513,7 @@
             });
             window.lucide?.createIcons?.();
             refreshImportBulkButtons();
+            applyUnmatchedFilterAcrossSections();
           } catch (_error) {
             // Silent polling failure: do not disturb user workflows.
           }
@@ -543,6 +596,15 @@
         }
 
         root.addEventListener('click', async (event) => {
+          const unmatchedToggle = event.target.closest('[data-toggle-unmatched-only="true"]');
+          if (unmatchedToggle) {
+            const section = unmatchedToggle.closest('[data-import-section="true"]');
+            const currentMode = String(unmatchedToggle.dataset.filterMode || 'all');
+            unmatchedToggle.dataset.filterMode = currentMode === 'unmatched' ? 'all' : 'unmatched';
+            applyUnmatchedFilterToSection(section);
+            return;
+          }
+
           const button = event.target.closest('[data-verify-origin="true"]');
           if (!button) return;
 
@@ -668,6 +730,7 @@
         });
 
         refreshImportBulkButtons();
+        applyUnmatchedFilterAcrossSections();
 
         window.setInterval(() => {
           pollMovementStatuses();

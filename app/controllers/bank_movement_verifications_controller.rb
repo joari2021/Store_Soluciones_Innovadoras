@@ -142,6 +142,7 @@ class BankMovementVerificationsController < ApplicationController
       row_state = movement_row_state_for(verification.matched_account_movement)
       hash[verification.id] = {
         row_state: row_state,
+        has_match: verification.matched_account_movement.present?,
         verified_origin: row_state == "verified_origin",
         locked_for_origin_toggle: row_state == "verified_manual",
         status_badge_html: render_to_string(
