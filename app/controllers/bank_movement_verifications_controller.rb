@@ -59,7 +59,8 @@ class BankMovementVerificationsController < ApplicationController
     ActiveRecord::Base.transaction do
       import.pages_count = parsed.pages_count
       import.rows_count = parsed.rows.size
-      import.notes = "Importado automaticamente desde Excel bancario."
+      target_scope_note = selected_target_ids.join(",")
+      import.notes = "Importado automaticamente desde Excel bancario. [TARGET_ACCOUNTS:#{target_scope_note}]"
       import.save!
       import.source_file.attach(source_file)
 
@@ -110,16 +111,19 @@ class BankMovementVerificationsController < ApplicationController
     verification_ids = Array(params[:ids]).map(&:to_i).select(&:positive?).uniq
     return render json: { success: true, rows: {} }, status: :ok if verification_ids.blank?
 
-    verifications = BankMovementVerification.where(id: verification_ids).index_by(&:id)
+    verifications = BankMovementVerification.includes(:bank_movement_import).where(id: verification_ids).index_by(&:id)
+    fallback_target_ids = BankMovementVerificationAccount.pluck(:account_id)
 
     # Reconciles rows that were not matched yet so polling can surface new matches.
     verification_ids.each do |verification_id|
       verification = verifications[verification_id]
       next if verification.blank?
-      next if verification.match_status == "matched"
+
+      target_ids_for_verification = target_account_ids_from_import(verification.bank_movement_import)
+      target_ids_for_verification = fallback_target_ids if target_ids_for_verification.blank?
 
       previous_state = [verification.match_status, verification.matched_account_movement_id, verification.match_note.to_s]
-      verification.resolve_system_match!
+      verification.resolve_system_match!(account_ids: target_ids_for_verification)
       current_state = [verification.match_status, verification.matched_account_movement_id, verification.match_note.to_s]
       verification.save! if current_state != previous_state
     end
@@ -343,5 +347,13 @@ class BankMovementVerificationsController < ApplicationController
     return "verified_manual" if movement.verified?
 
     "pending"
+  end
+
+  def target_account_ids_from_import(import)
+    note = import&.notes.to_s
+    match = note.match(/\[TARGET_ACCOUNTS:([^\]]+)\]/)
+    return [] if match.blank?
+
+    match[1].to_s.split(",").map(&:to_i).select(&:positive?).uniq
   end
 end
