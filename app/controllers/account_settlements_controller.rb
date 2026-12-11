@@ -112,6 +112,7 @@ class AccountSettlementsController < ApplicationController
     credited_amount = parse_decimal(settlement_params[:credited_amount]).to_d.round(2)
     commission_amount = parse_decimal(settlement_params[:commission_amount]).to_d.round(2)
     settlement_date = parse_settlement_date(settlement_params[:settlement_date])
+    settlement_reference = settlement_params[:settlement_reference].to_s.gsub(/\D/, "").slice(0, 4)
 
     if credited_amount.negative? || commission_amount.negative?
       return redirect_to account_account_settlement_path(@account, @settlement),
@@ -121,6 +122,11 @@ class AccountSettlementsController < ApplicationController
     if settlement_date.blank?
       return redirect_to account_account_settlement_path(@account, @settlement),
                          alert: "Indica una fecha valida para procesar el cierre."
+    end
+
+    unless settlement_reference.match?(/\A\d{4}\z/)
+      return redirect_to account_account_settlement_path(@account, @settlement),
+                         alert: "La referencia del cierre debe tener exactamente 4 digitos."
     end
 
     # Prefer the current account configuration so editing the POS/Biopago
@@ -148,6 +154,7 @@ class AccountSettlementsController < ApplicationController
         commission_amount: commission_amount,
         processed_at: processed_at,
         settlement_date: settlement_date,
+        settlement_reference: settlement_reference,
         settlement_account: settlement_account,
       )
 
@@ -158,6 +165,7 @@ class AccountSettlementsController < ApplicationController
           description: "Liquidacion #{@account.account_type_label} (cierre ##{@settlement.id}) [ACCOUNT:#{@account.id}]",
           occurred_at: occurred_at,
           payment_method: "settlement",
+          reference: settlement_reference,
           account_settlement: @settlement,
         )
       end
@@ -169,6 +177,7 @@ class AccountSettlementsController < ApplicationController
           description: "Comision #{@account.account_type_label} (cierre ##{@settlement.id}) [ACCOUNT:#{@account.id}]",
           occurred_at: occurred_at,
           payment_method: "settlement",
+          reference: settlement_reference,
           account_settlement: @settlement,
         )
       end
@@ -196,7 +205,7 @@ class AccountSettlementsController < ApplicationController
   end
 
   def settlement_params
-    params.require(:account_settlement).permit(:credited_amount, :commission_amount, :settlement_date)
+    params.require(:account_settlement).permit(:credited_amount, :commission_amount, :settlement_date, :settlement_reference)
   end
 
   def parse_decimal(value)

@@ -8,6 +8,9 @@ class AccountSettlement < ApplicationRecord
   validates :closed_at, presence: true
   validates :credited_amount, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
   validates :commission_amount, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
+  validates :settlement_reference,
+            format: { with: /\A\d{4}\z/, message: "debe tener exactamente 4 digitos" },
+            allow_blank: true
 
   def processed?
     processed_at.present?

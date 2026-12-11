@@ -29,6 +29,10 @@
       <p class="text-xs font-semibold uppercase tracking-wider text-slate-500"><%= @settlement.processed? ? 'Fecha acreditacion' : 'Estado' %></p>
       <p class="mt-1 text-sm font-semibold text-slate-700"><%= @settlement.processed? ? (@settlement.settlement_date ? @settlement.settlement_date.strftime('%d/%m/%Y') : '-') : 'Pendiente por procesar' %></p>
     </div>
+    <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 shadow-sm">
+      <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Referencia</p>
+      <p class="mt-1 text-sm font-semibold text-slate-700"><%= @settlement.settlement_reference.presence || '-' %></p>
+    </div>
   </div>
   <% unless @settlement.processed? %>
     <div class="rounded-2xl border border-amber-200 bg-amber-50/80 p-5 shadow-sm">
@@ -49,7 +53,7 @@
       <% if @account.settlement_account_required? && (@settlement.settlement_account || @account.settlement_account).blank? %>
         <p class="mt-3 rounded-xl border border-rose-200 bg-white px-3 py-2 text-sm font-semibold text-rose-700">Debes asignar una cuenta bancaria en Bs a esta cuenta antes de procesar el cierre.</p>
       <% end %>
-      <%= form_with model: [@account, @settlement], method: :patch, local: true, class: 'mt-4 grid gap-3 md:grid-cols-3' do |f| %>
+      <%= form_with model: [@account, @settlement], method: :patch, local: true, class: 'mt-4 grid gap-3 md:grid-cols-4' do |f| %>
         <div>
           <%= f.label :credited_amount, 'Monto acreditado', class: 'block text-xs font-bold uppercase tracking-wider text-slate-500' %>
           <%= f.text_field :credited_amount,
@@ -70,7 +74,19 @@
           <%= f.label :settlement_date, 'Fecha de acreditacion', class: 'block text-xs font-bold uppercase tracking-wider text-slate-500' %>
           <%= f.text_field :settlement_date, value: @suggested_settlement_date.strftime('%d-%m-%Y'), class: 'js-materialize-datepicker materialize-datepicker-input mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm focus:border-sky-500 focus:ring-sky-500', autocomplete: 'off', placeholder: 'dd-mm-aaaa' %>
         </div>
-        <div class="md:col-span-3 flex justify-end">
+        <div>
+          <%= f.label :settlement_reference, 'Referencia', class: 'block text-xs font-bold uppercase tracking-wider text-slate-500' %>
+          <%= f.text_field :settlement_reference,
+                           maxlength: 4,
+                           minlength: 4,
+                           inputmode: 'numeric',
+                           pattern: '[0-9]{4}',
+                           required: true,
+                           title: 'La referencia debe tener exactamente 4 digitos',
+                           class: 'mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm focus:border-sky-500 focus:ring-sky-500',
+                           placeholder: 'Ej: 1234' %>
+        </div>
+        <div class="md:col-span-4 flex justify-end">
           <%= f.submit 'Procesar cierre', class: 'inline-flex cursor-pointer items-center justify-center rounded-xl bg-sky-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-sky-700' %>
         </div>
       <% end %>
