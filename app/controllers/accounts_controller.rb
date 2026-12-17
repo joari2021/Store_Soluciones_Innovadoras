@@ -12,7 +12,7 @@ class AccountsController < ApplicationController
   before_action :set_bcv_rate, only: %i[index show]
   before_action :load_bank_accounts_ves, only: %i[new edit create update]
   before_action :load_cashea_categories, only: %i[new edit create update]
-  before_action :load_transfer_support_data, only: %i[index]
+  before_action :load_transfer_support_data, only: %i[index show]
   before_action :ensure_accounts_management_allowed!, only: %i[new create edit update destroy set_primary unset_primary
                                                                transfer register_payment edit_movement update_movement
                                                                edit_movement_time update_movement_time
@@ -151,40 +151,42 @@ class AccountsController < ApplicationController
   end
 
   def transfer
+    redirect_path = safe_return_path(params[:return_to], fallback: accounts_path)
+
     if @account.account_type == "cashea"
-      return redirect_to accounts_path, alert: "La cuenta Cashea no puede usarse para transferencias."
+      return redirect_to redirect_path, alert: "La cuenta Cashea no puede usarse para transferencias."
     end
 
     transfer_scope = params[:transfer_scope].to_s
 
     if transfer_scope == "other_business"
       target_business = Business.find_by(id: params[:target_business_id])
-      return redirect_to accounts_path, alert: "Selecciona un negocio destino valido." if target_business.blank?
+      return redirect_to redirect_path, alert: "Selecciona un negocio destino valido." if target_business.blank?
 
       target_account = target_business.accounts.find_by(id: params[:target_account_id])
-      return redirect_to accounts_path, alert: "Selecciona una cuenta destino valida." if target_account.blank?
+      return redirect_to redirect_path, alert: "Selecciona una cuenta destino valida." if target_account.blank?
     else
       target_business = current_business
       target_account = current_business.accounts.find_by(id: params[:target_account_id])
-      return redirect_to accounts_path, alert: "Selecciona una cuenta destino valida." if target_account.blank?
+      return redirect_to redirect_path, alert: "Selecciona una cuenta destino valida." if target_account.blank?
     end
 
     if target_account.account_type == "cashea"
-      return redirect_to accounts_path, alert: "No puedes transferir hacia una cuenta Cashea."
+      return redirect_to redirect_path, alert: "No puedes transferir hacia una cuenta Cashea."
     end
 
     if target_account.id == @account.id && target_business.id == current_business.id
-      return redirect_to accounts_path, alert: "La cuenta destino debe ser diferente a la cuenta origen."
+      return redirect_to redirect_path, alert: "La cuenta destino debe ser diferente a la cuenta origen."
     end
 
     origin_is_cash_box = @account.account_type == "cash_box"
     allow_negative_balance = ActiveModel::Type::Boolean.new.cast(params[:allow_negative_balance])
 
     transfer_date = parse_transfer_date(params[:transfer_date])
-    return redirect_to accounts_path, alert: "Indica una fecha valida para la transferencia." if transfer_date.blank?
+    return redirect_to redirect_path, alert: "Indica una fecha valida para la transferencia." if transfer_date.blank?
 
     amount_from = parse_transfer_decimal(params[:amount_from])
-    return redirect_to accounts_path, alert: "Indica un monto origen valido mayor a 0." unless amount_from.positive?
+    return redirect_to redirect_path, alert: "Indica un monto origen valido mayor a 0." unless amount_from.positive?
 
     transfer_payment_method = if origin_is_cash_box
         "transfer"
@@ -192,13 +194,13 @@ class AccountsController < ApplicationController
         normalize_transfer_payment_method(params[:transfer_payment_method])
       end
     if !origin_is_cash_box && transfer_payment_method.blank?
-      return redirect_to accounts_path,
+      return redirect_to redirect_path,
                          alert: "Selecciona un metodo de pago valido para la transferencia."
     end
 
     reference = origin_is_cash_box ? "" : params[:reference].to_s.strip
     if !origin_is_cash_box && !valid_bank_reference?(reference)
-      return redirect_to accounts_path,
+      return redirect_to redirect_path,
                          alert: "La referencia debe tener exactamente 4 digitos."
     end
 
@@ -209,13 +211,13 @@ class AccountsController < ApplicationController
       transfer_date: transfer_date,
     )
     if suggested_target.blank?
-      return redirect_to accounts_path,
+      return redirect_to redirect_path,
                          alert: "No se pudo convertir el monto para la cuenta destino."
     end
 
     amount_to = parse_transfer_decimal(params[:amount_to])
     amount_to = suggested_target if amount_to <= 0
-    return redirect_to accounts_path, alert: "Indica un monto destino valido mayor a 0." unless amount_to.positive?
+    return redirect_to redirect_path, alert: "Indica un monto destino valido mayor a 0." unless amount_to.positive?
 
     commission_amount = 0.to_d
     commission_account = nil
@@ -223,12 +225,12 @@ class AccountsController < ApplicationController
     if !origin_is_cash_box && transfer_commission_applicable?(transfer_payment_method)
       commission_account = Account.find_by(id: params[:commission_account_id])
       if commission_account.blank? || ![target_account.id, @account.id].include?(commission_account.id)
-        return redirect_to accounts_path,
+        return redirect_to redirect_path,
                            alert: "Selecciona cual cuenta asumira la comision de la transferencia."
       end
 
       if commission_account.account_type == "cashea"
-        return redirect_to accounts_path,
+        return redirect_to redirect_path,
                            alert: "La cuenta Cashea no puede usarse para comisiones de transferencia."
       end
 
@@ -243,7 +245,7 @@ class AccountsController < ApplicationController
       end
 
       unless commission_amount&.positive?
-        return redirect_to accounts_path,
+        return redirect_to redirect_path,
                            alert: "No se pudo calcular la comision de la transferencia."
       end
     end
@@ -290,9 +292,9 @@ class AccountsController < ApplicationController
       end
     end
 
-    redirect_to accounts_path, notice: "Transferencia registrada correctamente."
+    redirect_to redirect_path, notice: "Transferencia registrada correctamente."
   rescue ActiveRecord::RecordInvalid => e
-    redirect_to accounts_path, alert: e.record&.errors&.full_messages&.to_sentence.presence || e.message
+    redirect_to redirect_path, alert: e.record&.errors&.full_messages&.to_sentence.presence || e.message
   end
 
   def register_payment
@@ -828,6 +830,15 @@ class AccountsController < ApplicationController
     BigDecimal(normalized)
   rescue ArgumentError
     0.to_d
+  end
+
+  def safe_return_path(raw_value, fallback:)
+    raw = raw_value.to_s.strip
+    return fallback if raw.blank?
+    return fallback unless raw.start_with?("/")
+    return fallback if raw.start_with?("//")
+
+    raw
   end
 
   def normalize_payment_movement_kind(raw_value)
