@@ -87,11 +87,10 @@
           Origen: <%= @account.name %> (<%= @account.currency %>)
         </span>
       </div>
-      <%= form_with url: transfer_account_path(@account), method: :post, local: true, class: 'mt-4 grid gap-3 md:grid-cols-3' do %>
+      <%= form_with url: transfer_account_path(@account), method: :post, local: true, class: 'mt-4 grid gap-3 md:grid-cols-3', data: { account_show_transfer_form: true } do %>
         <%= hidden_field_tag :return_to, account_path(@account) %>
         <%= hidden_field_tag :transfer_scope, 'same_business' %>
         <%= hidden_field_tag :allow_negative_balance, '0' %>
-
         <div>
           <label for="show_transfer_target_account" class="block text-xs font-bold uppercase tracking-wider text-slate-500">Cuenta destino</label>
           <%= select_tag :target_account_id,
@@ -119,7 +118,6 @@
           <label for="show_transfer_amount_to" class="block text-xs font-bold uppercase tracking-wider text-slate-500">Monto destino (opcional)</label>
           <input id="show_transfer_amount_to" type="text" name="amount_to" class="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm focus:border-sky-500 focus:ring-sky-500" placeholder="Si lo dejas en 0, se sugiere automaticamente" data-money-mask="true" data-money-symbol="$" inputmode="decimal" autocomplete="off">
         </div>
-
         <% unless @account.account_type == 'cash_box' %>
           <div>
             <label for="show_transfer_method" class="block text-xs font-bold uppercase tracking-wider text-slate-500">Metodo</label>
@@ -149,14 +147,255 @@
             <input id="show_transfer_commission_amount" type="text" name="commission_amount" class="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm focus:border-sky-500 focus:ring-sky-500" placeholder="Si lo dejas en 0, se sugiere automaticamente" data-money-mask="true" data-money-symbol="<%= @account.currency_symbol %>" inputmode="decimal" autocomplete="off">
           </div>
         <% end %>
-
         <div class="md:col-span-3 flex justify-end">
           <button type="submit" class="inline-flex items-center justify-center rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-slate-800">
             Registrar transferencia
           </button>
         </div>
+        <p class="md:col-span-3 text-xs text-slate-500" data-account-show-transfer-feedback="true"></p>
       <% end %>
     </div>
+  <% end %>
+  <% if current_user_admin? && !Account::SPECIAL_ACCOUNT_TYPES.include?(@account.account_type) %>
+    <script>
+      (() => {
+        const form = document.querySelector('[data-account-show-transfer-form="true"]');
+        if (!form) return;
+        if (form.dataset.ajaxBound === 'true') return;
+        form.dataset.ajaxBound = 'true';
+
+        const feedback = form.querySelector('[data-account-show-transfer-feedback="true"]');
+        const submitButton = form.querySelector('button[type="submit"]');
+        const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+
+        const movementTableBody = () => document.getElementById('account-movements-table-body');
+        const balanceNode = document.querySelector('[data-account-current-balance="true"]');
+        const bcvNode = document.querySelector('[data-account-current-bcv-equivalent="true"]');
+
+        const parseDate = (raw) => {
+          const value = String(raw || '').trim();
+          const match = value.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+          if (!match) return null;
+          const date = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+          if (Number.isNaN(date.getTime())) return null;
+          return date;
+        };
+
+        const inRange = (date, fromRaw, toRaw) => {
+          if (!date) return false;
+          const from = parseDate(fromRaw);
+          const to = parseDate(toRaw);
+          if (!from && !to) return true;
+          if (from && date < from) return false;
+          if (to && date > to) return false;
+          return true;
+        };
+
+        const shouldInsertRowsDirectly = () => {
+          const verifiedFilter = document.getElementById('account_movement_filter_verified');
+          const fromInput = document.getElementById('account_movement_filter_from');
+          const toInput = document.getElementById('account_movement_filter_to');
+          const transferDateInput = form.querySelector('#show_transfer_date');
+
+          const verifiedValue = String(verifiedFilter?.value || 'all').trim();
+          if (verifiedValue !== 'all') return false;
+
+          const transferDate = parseDate(transferDateInput?.value || '');
+          return inRange(transferDate, fromInput?.value || '', toInput?.value || '');
+        };
+
+        const refreshHistoryFrame = () => {
+          const frame = document.getElementById('account_movements_history');
+          if (!frame) return;
+          const url = new URL(window.location.href);
+          if (window.Turbo?.visit) {
+            window.Turbo.visit(url.toString(), { frame: 'account_movements_history' });
+            return;
+          }
+          window.location.reload();
+        };
+
+        const showNotice = (message, kind = 'success') => {
+          if (window.Swal?.fire) {
+            window.Swal.fire({
+              toast: true,
+              position: 'top-end',
+              icon: kind,
+              title: message,
+              showConfirmButton: false,
+              timer: 2300,
+              timerProgressBar: true,
+            });
+            return;
+          }
+          window.alert(message);
+        };
+
+        const syncVisibleCounter = () => {
+          const tableBody = movementTableBody();
+          const visibleCountLabel = document.querySelector('[data-movement-visible-count="true"]');
+          if (!tableBody || !visibleCountLabel) return;
+          const count = tableBody.querySelectorAll('[data-movement-row="true"]').length;
+          visibleCountLabel.textContent = String(count);
+        };
+
+        const sortRowsByDateDesc = () => {
+          const tableBody = movementTableBody();
+          if (!tableBody) return;
+
+          const rows = Array.from(tableBody.querySelectorAll('[data-movement-row="true"]'));
+          rows.sort((a, b) => {
+            const aTime = Date.parse(String(a.dataset.movementOccurredAt || ''));
+            const bTime = Date.parse(String(b.dataset.movementOccurredAt || ''));
+            const safeATime = Number.isFinite(aTime) ? aTime : 0;
+            const safeBTime = Number.isFinite(bTime) ? bTime : 0;
+            if (safeATime !== safeBTime) return safeBTime - safeATime;
+
+            const aId = Number(a.dataset.movementId || 0);
+            const bId = Number(b.dataset.movementId || 0);
+            return bId - aId;
+          });
+          rows.forEach((row) => tableBody.appendChild(row));
+        };
+
+        const syncPaginationAfterInsert = (addedCount) => {
+          const paginationBox = document.querySelector('[data-movements-pagination="true"]');
+          const paginationTotalLabel = document.querySelector('[data-movements-total-count="true"]');
+          const paginationSummaryLabel = document.querySelector('[data-movements-pagination-summary="true"]');
+          const tableBody = movementTableBody();
+
+          if (!paginationBox || !tableBody) {
+            syncVisibleCounter();
+            return;
+          }
+
+          const itemsPerPage = Number.parseInt(paginationBox.dataset.itemsPerPage || '0', 10);
+          const currentPage = Number.parseInt(paginationBox.dataset.currentPage || '1', 10);
+          const previousTotal = Number.parseInt(paginationBox.dataset.totalCount || '0', 10);
+          const nextTotal = previousTotal + Number(addedCount || 0);
+
+          paginationBox.dataset.totalCount = String(nextTotal);
+          if (paginationTotalLabel) paginationTotalLabel.textContent = String(nextTotal);
+
+          if (paginationSummaryLabel) {
+            paginationSummaryLabel.textContent = `Total de movimientos filtrados: ${nextTotal} · actualizado en vivo`;
+          }
+
+          if (itemsPerPage > 0 && currentPage === 1) {
+            const rows = Array.from(tableBody.querySelectorAll('[data-movement-row="true"]'));
+            while (rows.length > itemsPerPage) {
+              const row = rows.pop();
+              row.remove();
+            }
+          }
+
+          syncVisibleCounter();
+        };
+
+        const updateBalance = (payload) => {
+          if (balanceNode && payload.account_balance_label && payload.account_balance_value) {
+            balanceNode.textContent = String(payload.account_balance_label);
+            balanceNode.dataset.balanceValue = String(payload.account_balance_value);
+          }
+
+          if (!bcvNode) return;
+          const bcvValue = String(payload.account_bcv_equivalent_value || '');
+          const bcvLabel = String(payload.account_bcv_equivalent_label || '');
+          bcvNode.dataset.bcvEquivalentValue = bcvValue;
+          bcvNode.textContent = bcvLabel ? `Aprox. ${bcvLabel} (BCV)` : '';
+        };
+
+        const appendRows = (rowsHtml) => {
+          const tableBody = movementTableBody();
+          if (!tableBody) return 0;
+
+          let insertedCount = 0;
+          Array.from(rowsHtml || []).forEach((rowHtml) => {
+            const wrapper = document.createElement('tbody');
+            wrapper.innerHTML = String(rowHtml || '').trim();
+            const row = wrapper.querySelector('[data-movement-row="true"]');
+            if (!row) return;
+            tableBody.prepend(row);
+            insertedCount += 1;
+          });
+
+          sortRowsByDateDesc();
+          if (typeof window.renumberAccountMovementRows === 'function') {
+            window.renumberAccountMovementRows();
+          }
+          syncPaginationAfterInsert(insertedCount);
+          window.lucide?.createIcons?.();
+          return insertedCount;
+        };
+
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          if (submitButton?.disabled) return;
+
+          if (submitButton) {
+            submitButton.disabled = true;
+            submitButton.classList.add('opacity-60', 'cursor-not-allowed');
+          }
+          if (feedback) feedback.textContent = 'Registrando transferencia...';
+
+          try {
+            const formData = new FormData(form);
+            const response = await fetch(form.action, {
+              method: 'POST',
+              headers: {
+                'Accept': 'application/json',
+                'X-CSRF-Token': token,
+                'X-Requested-With': 'XMLHttpRequest',
+              },
+              credentials: 'same-origin',
+              body: formData,
+            });
+
+            const payload = await response.json().catch(() => ({}));
+            if (!response.ok || payload.success !== true) {
+              const message = String(payload.error || 'No se pudo registrar la transferencia.');
+              if (feedback) feedback.textContent = message;
+              showNotice(message, 'error');
+              return;
+            }
+
+            updateBalance(payload);
+
+            if (shouldInsertRowsDirectly()) {
+              const inserted = appendRows(payload.movement_rows_html || []);
+              if (inserted === 0) {
+                refreshHistoryFrame();
+              }
+            } else {
+              refreshHistoryFrame();
+            }
+
+            const amountFromInput = form.querySelector('#show_transfer_amount_from');
+            const amountToInput = form.querySelector('#show_transfer_amount_to');
+            const commissionInput = form.querySelector('#show_transfer_commission_amount');
+            const referenceInput = form.querySelector('#show_transfer_reference');
+            if (amountFromInput) amountFromInput.value = '';
+            if (amountToInput) amountToInput.value = '';
+            if (commissionInput) commissionInput.value = '';
+            if (referenceInput) referenceInput.value = '';
+            if (window.MoneyInputMask?.init) window.MoneyInputMask.init(form);
+
+            const successMessage = String(payload.message || 'Transferencia registrada correctamente.');
+            if (feedback) feedback.textContent = successMessage;
+            showNotice(successMessage, 'success');
+          } catch (_error) {
+            const message = 'No se pudo registrar la transferencia.';
+            if (feedback) feedback.textContent = message;
+            showNotice(message, 'error');
+          } finally {
+            if (submitButton) {
+              submitButton.disabled = false;
+              submitButton.classList.remove('opacity-60', 'cursor-not-allowed');
+            }
+          }
+        });
+      })();
+    </script>
   <% end %>
   <% if @account.settlement_enabled? && current_user_admin? %>
     <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

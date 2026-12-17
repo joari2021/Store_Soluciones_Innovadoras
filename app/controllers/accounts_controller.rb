@@ -255,6 +255,10 @@ class AccountsController < ApplicationController
     caracas_now = Time.current.in_time_zone("America/Caracas")
     occurred_at = caracas_now.change(year: transfer_date.year, month: transfer_date.month, day: transfer_date.day)
 
+    outgoing = nil
+    incoming = nil
+    commission_movement = nil
+
     AccountMovement.transaction do
       outgoing = @account.account_movements.create!(
         movement_kind: "expense",
@@ -280,7 +284,7 @@ class AccountsController < ApplicationController
       )
 
       if commission_amount.positive? && commission_account.present?
-        commission_account.account_movements.create!(
+        commission_movement = commission_account.account_movements.create!(
           movement_kind: "expense",
           amount: commission_amount,
           allow_negative_balance: allow_negative_balance,
@@ -292,9 +296,53 @@ class AccountsController < ApplicationController
       end
     end
 
-    redirect_to redirect_path, notice: "Transferencia registrada correctamente."
+    notice_message = "Transferencia registrada correctamente."
+    respond_to do |format|
+      format.html { redirect_to redirect_path, notice: notice_message }
+      format.json do
+        current_account_rows = [outgoing, commission_movement].compact.select { |movement| movement.account_id == @account.id }
+        movement_rows_html = current_account_rows.map do |movement|
+          render_to_string(
+            partial: 'accounts/movement_row',
+            formats: [:html],
+            locals: {
+              movement: movement,
+              highlighted_movement: true,
+              can_verify_bank_movements: (current_user_admin? && @account.account_type == 'bank_account'),
+              row_number: '-',
+            },
+          )
+        end
+
+        account = @account.reload
+        account_balance = account.balance.to_d
+        bcv_equivalent_label = nil
+        bcv_equivalent_value = nil
+        bcv_rate = TasaCambio.latest_value("Dolar BCV")
+        if account.currency == "VES" && bcv_rate.present? && bcv_rate.to_d.positive?
+          usd_equivalent = account_balance / bcv_rate.to_d
+          bcv_equivalent_label = helpers.format_money(usd_equivalent, unit: "$")
+          bcv_equivalent_value = usd_equivalent.to_s("F")
+        end
+
+        render json: {
+          success: true,
+          message: notice_message,
+          movement_ids: current_account_rows.map(&:id),
+          movement_rows_html: movement_rows_html,
+          account_balance_label: helpers.format_money(account_balance, unit: account.currency_symbol),
+          account_balance_value: account_balance.to_s("F"),
+          account_bcv_equivalent_label: bcv_equivalent_label,
+          account_bcv_equivalent_value: bcv_equivalent_value,
+        }, status: :ok
+      end
+    end
   rescue ActiveRecord::RecordInvalid => e
-    redirect_to redirect_path, alert: e.record&.errors&.full_messages&.to_sentence.presence || e.message
+    error_message = e.record&.errors&.full_messages&.to_sentence.presence || e.message
+    respond_to do |format|
+      format.html { redirect_to redirect_path, alert: error_message }
+      format.json { render json: { success: false, error: error_message }, status: :unprocessable_entity }
+    end
   end
 
   def register_payment
