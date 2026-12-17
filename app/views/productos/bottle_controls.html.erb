@@ -90,6 +90,7 @@
                   <th class="px-4 py-3 text-right">Cantidad</th>
                   <th class="px-4 py-3">Motivo</th>
                   <th class="px-4 py-3">Registrado por</th>
+                  <th class="px-4 py-3 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -111,11 +112,25 @@
                       </td>
                       <td class="px-4 py-3 text-slate-600"><%= movement.reason.to_s.strip.presence || '-' %></td>
                       <td class="px-4 py-3"><%= movement.user&.display_name || movement.user&.username || 'Usuario eliminado' %></td>
+                      <td class="px-4 py-3 text-right">
+                        <button
+                          type="button"
+                          class="inline-flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+                          data-bottle-edit-trigger="true"
+                          data-update-url="<%= update_bottle_control_productos_path(movement.id) %>"
+                          data-product-name="<%= movement.producto&.display_name_with_presentation || 'Producto eliminado' %>"
+                          data-reason="<%= movement.reason.to_s %>"
+                          data-movement-kind="<%= movement.movement_kind %>"
+                          data-quantity="<%= movement.quantity.to_d.to_s('F') %>">
+                          <i data-lucide="pencil" class="h-3.5 w-3.5"></i>
+                          Editar
+                        </button>
+                      </td>
                     </tr>
                   <% end %>
                 <% else %>
                   <tr>
-                    <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-500">Aun no hay movimientos de botellas registrados.</td>
+                    <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">Aun no hay movimientos de botellas registrados.</td>
                   </tr>
                 <% end %>
               </tbody>
@@ -125,6 +140,52 @@
       </div>
     </div>
   </section>
+  <div id="bottle-control-edit-modal" class="fixed inset-0 z-[120] hidden items-center justify-center bg-slate-900/45 p-4">
+    <div class="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl">
+      <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+        <div>
+          <h3 class="text-base font-bold text-slate-800">Editar movimiento</h3>
+          <p class="text-xs text-slate-500" data-bottle-edit-product>Actualiza tipo y cantidad.</p>
+        </div>
+        <button type="button" class="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200" data-bottle-edit-close="true">Cerrar</button>
+      </div>
+      <form method="post" class="space-y-4 px-5 py-4" data-bottle-edit-form="true">
+        <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
+        <input type="hidden" name="_method" value="patch">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Motivo original</p>
+          <p class="mt-1 text-sm text-slate-700" data-bottle-edit-reason>-</p>
+        </div>
+        <div>
+          <p class="block text-sm font-medium text-slate-700">Accion</p>
+          <div class="mt-2 grid gap-2 sm:grid-cols-2">
+            <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-semibold text-rose-700">
+              <input type="radio" name="movement_kind" value="withdraw" class="h-4 w-4 border-rose-300 text-rose-600 focus:ring-rose-500" data-bottle-edit-kind>
+              RETIRAR BOTELLAS
+            </label>
+            <label class="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
+              <input type="radio" name="movement_kind" value="ingress" class="h-4 w-4 border-emerald-300 text-emerald-600 focus:ring-emerald-500" data-bottle-edit-kind>
+              INGRESAR BOTELLAS
+            </label>
+          </div>
+        </div>
+        <div>
+          <label for="bottle_edit_quantity" class="block text-sm font-medium text-slate-700">Cantidad</label>
+          <input id="bottle_edit_quantity"
+                name="quantity"
+                type="text"
+                inputmode="decimal"
+                placeholder="0,00"
+                class="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 shadow-sm focus:border-indigo-500 focus:ring-indigo-500"
+                required>
+        </div>
+        <div class="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+          <button type="button" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" data-bottle-edit-close="true">Cancelar</button>
+          <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
   <script id="bottle-control-products-payload" type="application/json">
     <%= raw(@bottle_products_payload.to_json) %>
   </script>
@@ -161,5 +222,64 @@
 
       productSelect.addEventListener('change', refreshAvailable);
       refreshAvailable();
+    })();
+
+    (() => {
+      const modal = document.getElementById('bottle-control-edit-modal');
+      const form = document.querySelector("[data-bottle-edit-form='true']");
+      if (!modal || !form) return;
+
+      const productLabel = modal.querySelector('[data-bottle-edit-product]');
+      const reasonLabel = modal.querySelector('[data-bottle-edit-reason]');
+      const quantityInput = document.getElementById('bottle_edit_quantity');
+      const kindInputs = Array.from(modal.querySelectorAll('[data-bottle-edit-kind]'));
+
+      const openModal = (trigger) => {
+        const updateUrl = String(trigger.dataset.updateUrl || '').trim();
+        if (!updateUrl) return;
+
+        form.action = updateUrl;
+        if (productLabel) {
+          productLabel.textContent = `Producto: ${String(trigger.dataset.productName || 'Producto')}`;
+        }
+        if (reasonLabel) {
+          reasonLabel.textContent = String(trigger.dataset.reason || '-');
+        }
+
+        const kind = String(trigger.dataset.movementKind || 'withdraw');
+        kindInputs.forEach((input) => {
+          input.checked = (input.value === kind);
+        });
+
+        const quantity = Number.parseFloat(String(trigger.dataset.quantity || '0').replace(',', '.'));
+        if (quantityInput) {
+          quantityInput.value = Number.isFinite(quantity)
+            ? quantity.toLocaleString('es-VE', { minimumFractionDigits: 0, maximumFractionDigits: 3 })
+            : '';
+        }
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      };
+
+      const closeModal = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+
+      document.addEventListener('click', (event) => {
+        const trigger = event.target.closest('[data-bottle-edit-trigger="true"]');
+        if (trigger) {
+          openModal(trigger);
+          return;
+        }
+
+        const closeTrigger = event.target.closest('[data-bottle-edit-close="true"]');
+        if (closeTrigger || event.target === modal) {
+          closeModal();
+        }
+      });
+
+      document.addEventListener('turbo:before-cache', closeModal);
     })();
   </script>

@@ -912,6 +912,49 @@ class ProductosController < ApplicationController
                 alert: e.record&.errors&.full_messages&.to_sentence.presence || e.message
   end
 
+  def update_bottle_control
+    movement = current_business.bottle_stock_movements
+                              .includes(:producto, :product_variation)
+                              .find(params[:id])
+
+    producto = movement.producto
+    variation = movement.product_variation || producto&.product_variations&.order(:id)&.first
+    if producto.blank? || variation.blank?
+      return redirect_to bottle_controls_productos_path,
+                         alert: 'No se pudo editar: el producto o su variacion ya no esta disponible.'
+    end
+
+    movement_kind = bottle_control_update_params[:movement_kind].to_s
+    unless BottleStockMovement::MOVEMENT_KINDS.include?(movement_kind)
+      return redirect_to bottle_controls_productos_path(producto_id: producto.id),
+                         alert: 'Selecciona una accion valida: retirar o ingresar.'
+    end
+
+    quantity = parse_unpack_decimal(bottle_control_update_params[:quantity]).to_d.round(3)
+    if quantity <= 0
+      return redirect_to bottle_controls_productos_path(producto_id: producto.id),
+                         alert: 'Indica una cantidad valida mayor a cero.'
+    end
+
+    ActiveRecord::Base.transaction do
+      rollback_bottle_movement_stock!(movement: movement, producto: producto, variation: variation)
+      apply_bottle_movement_stock!(
+        movement: movement,
+        producto: producto,
+        variation: variation,
+        movement_kind: movement_kind,
+        quantity: quantity
+      )
+      movement.save!
+    end
+
+    redirect_to bottle_controls_productos_path(producto_id: producto.id),
+                notice: 'Movimiento de botellas actualizado correctamente.'
+  rescue ActiveRecord::RecordInvalid => e
+    redirect_to bottle_controls_productos_path(producto_id: movement&.producto_id),
+                alert: e.record&.errors&.full_messages&.to_sentence.presence || e.message
+  end
+
   def create_internal_usage
     producto = current_business.productos.find_by(id: usage_form_params[:producto_id])
     return redirect_to internal_usages_productos_path, alert: 'Producto no encontrado.' if producto.blank?
@@ -1218,6 +1261,119 @@ class ProductosController < ApplicationController
 
   def bottle_control_params
     params.permit(:producto_id, :movement_kind, :quantity, :reason)
+  end
+
+  def bottle_control_update_params
+    params.permit(:movement_kind, :quantity)
+  end
+
+  def rollback_bottle_movement_stock!(movement:, producto:, variation:)
+    if movement.withdraw?
+      restore_stock_for_bottle_withdrawal!(movement: movement, producto: producto, variation: variation, strict: true)
+      return
+    end
+
+    producto.consume_variation_stock_with_breakdown!(variation_id: variation.id, quantity_units: movement.quantity.to_d)
+  end
+
+  def apply_bottle_movement_stock!(movement:, producto:, variation:, movement_kind:, quantity:)
+    if movement_kind == 'withdraw'
+      lot_breakdown = producto.consume_variation_stock_with_breakdown!(variation_id: variation.id, quantity_units: quantity)
+      movement.stock_lot_breakdown = lot_breakdown.map do |entry|
+        {
+          'stock_lot_id' => entry[:stock_lot_id].to_i,
+          'quantity' => entry[:quantity].to_d.to_s('F')
+        }
+      end
+    else
+      stock_lot = create_bottle_ingress_stock_lot!(producto: producto, variation: variation, quantity: quantity, reason: movement.reason)
+      movement.stock_lot_breakdown = [
+        {
+          'stock_lot_id' => stock_lot.id,
+          'quantity' => quantity.to_s('F')
+        }
+      ]
+    end
+
+    movement.movement_kind = movement_kind
+    movement.quantity = quantity
+  end
+
+  def restore_stock_for_bottle_withdrawal!(movement:, producto:, variation:, strict: true)
+    breakdown_rows = Array(movement.stock_lot_breakdown)
+    restored_total = 0.to_d
+
+    breakdown_rows.each do |row|
+      source = row.respond_to?(:to_h) ? row.to_h : {}
+      stock_lot_id = (source['stock_lot_id'] || source[:stock_lot_id]).to_i
+      quantity_units = parse_unpack_decimal(source['quantity'] || source[:quantity])
+      next if stock_lot_id <= 0 || !quantity_units.positive?
+
+      stock_lot = producto.stock_lots.find_by(id: stock_lot_id)
+      next if stock_lot.blank?
+
+      restore_variation_units_in_lot_for_bottle!(
+        stock_lot: stock_lot,
+        variation_id: variation.id,
+        quantity_units: quantity_units,
+        movement: movement,
+        strict: strict
+      )
+      restored_total += quantity_units
+    end
+
+    remaining_to_restore = movement.quantity.to_d - restored_total
+    return if remaining_to_restore <= 0
+
+    restore_variation_units_fifo_for_bottle!(
+      producto: producto,
+      variation_id: variation.id,
+      quantity_units: remaining_to_restore,
+      movement: movement,
+      strict: strict
+    )
+  end
+
+  def restore_variation_units_in_lot_for_bottle!(stock_lot:, variation_id:, quantity_units:, movement:, strict: true)
+    row = stock_lot.variation_row_for(variation_id, create_if_missing: true)
+    if row.blank?
+      return unless strict
+
+      raise ActiveRecord::RecordInvalid.new(movement),
+            "No se pudo restaurar en el lote ##{stock_lot.id}: variacion no encontrada."
+    end
+
+    restored = stock_lot.restore_variation_units!(
+      variation_id: variation_id,
+      quantity_units: quantity_units,
+    )
+    if quantity_units.to_d > restored
+      return unless strict
+
+      raise ActiveRecord::RecordInvalid.new(movement),
+            "No se pudo restaurar en el lote ##{stock_lot.id}: capacidad insuficiente para revertir #{quantity_units.to_f.round(4)} unidad(es)."
+    end
+  end
+
+  def restore_variation_units_fifo_for_bottle!(producto:, variation_id:, quantity_units:, movement:, strict: true)
+    remaining_to_restore = quantity_units.to_d
+
+    producto.stock_lots.ordered_fifo.each do |lot|
+      restored = lot.restore_variation_units!(
+        variation_id: variation_id,
+        quantity_units: remaining_to_restore,
+      )
+      next unless restored.positive?
+
+      remaining_to_restore -= restored
+      break if remaining_to_restore <= 0
+    end
+
+    return if remaining_to_restore <= 0
+    return unless strict
+
+    raise ActiveRecord::RecordInvalid.new(movement),
+          "No se pudo restaurar todo el stock del movimiento ##{movement.id} (faltan #{remaining_to_restore.to_f.round(4)} unidades)."
   end
 
   def create_bottle_ingress_stock_lot!(producto:, variation:, quantity:, reason:)

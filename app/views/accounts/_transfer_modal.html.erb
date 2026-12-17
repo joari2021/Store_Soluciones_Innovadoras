@@ -1,45 +1,46 @@
-    <div id="accounts-transfer-modal" class="fixed inset-0 z-[120] hidden items-center justify-center bg-slate-900/45 p-4">
-      <div class="accounts-transfer-panel w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-xl">
-        <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-          <div>
-            <h3 class="text-base font-bold text-slate-800">Transferir entre cuentas</h3>
-            <p class="text-xs text-slate-500" data-transfer-origin-label>Selecciona origen y destino</p>
-          </div>
-          <button type="button" class="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200" data-transfer-close="true">Cerrar</button>
+    
+<div id="accounts-transfer-modal" class="fixed inset-0 z-[120] hidden items-center justify-center bg-slate-900/45 p-4">
+  <div class="accounts-transfer-panel w-full max-w-xl rounded-2xl border border-slate-200 bg-white shadow-xl">
+    <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <div>
+        <h3 class="text-base font-bold text-slate-800">Transferir entre cuentas</h3>
+        <p class="text-xs text-slate-500" data-transfer-origin-label>Selecciona origen y destino</p>
+      </div>
+      <button type="button" class="rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200" data-transfer-close="true">Cerrar</button>
+    </div>
+    <form id="accounts-transfer-form" method="post" class="space-y-4 px-5 py-4">
+      <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
+      <input type="hidden" name="return_to" value="" data-transfer-return-to>
+      <input type="hidden" name="allow_negative_balance" value="0" data-transfer-allow-negative>
+      <div class="grid gap-3 md:grid-cols-2">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Cuenta origen</label>
+          <input type="text" class="mt-1 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700" data-transfer-origin-field readonly>
         </div>
-        <form id="accounts-transfer-form" method="post" class="space-y-4 px-5 py-4">
-          <input type="hidden" name="authenticity_token" value="<%= form_authenticity_token %>">
-          <input type="hidden" name="return_to" value="" data-transfer-return-to>
-          <input type="hidden" name="allow_negative_balance" value="0" data-transfer-allow-negative>
-          <div class="grid gap-3 md:grid-cols-2">
-            <div>
-              <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Cuenta origen</label>
-              <input type="text" class="mt-1 block w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700" data-transfer-origin-field readonly>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Transferencia</label>
-              <select name="transfer_scope" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" data-transfer-scope>
-                <option value="same_business" selected>Transferencia del mismo negocio</option>
-                <option value="other_business">Transferencia a otro negocio</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Negocio destino</label>
-              <select name="target_business_id" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" data-transfer-business hidden>
-                <option value="">Selecciona un negocio</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Cuenta destino</label>
-              <select name="target_account_id" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" data-transfer-target required>
-                <option value="">Selecciona una cuenta</option>
-              </select>
-            </div>
-          </div>
-          <div class="grid gap-3 md:grid-cols-3">
-            <div>
-              <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Fecha</label>
-              <input
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Transferencia</label>
+          <select name="transfer_scope" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" data-transfer-scope>
+            <option value="same_business" selected>Transferencia del mismo negocio</option>
+            <option value="other_business">Transferencia a otro negocio</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Negocio destino</label>
+          <select name="target_business_id" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" data-transfer-business hidden>
+            <option value="">Selecciona un negocio</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Cuenta destino</label>
+          <select name="target_account_id" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" data-transfer-target required>
+            <option value="">Selecciona una cuenta</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid gap-3 md:grid-cols-3">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Fecha</label>
+          <input
               type="text"
               name="transfer_date"
               autocomplete="off"
@@ -47,891 +48,891 @@
               class="js-materialize-datepicker materialize-datepicker-input mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700"
               data-transfer-date
               required>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Monto origen</label>
-                <input type="text" name="amount_from" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" placeholder="$ 0,00" data-transfer-amount-from data-money-mask="true" data-money-symbol="$" inputmode="decimal" autocomplete="off" required>
-                <p class="mt-1 text-[11px] text-slate-500" data-transfer-origin-available>Disponible actual: -</p>
-                <p class="mt-1 text-[11px] font-semibold text-slate-600" data-transfer-origin-result>Ingresa un monto para calcular el saldo restante.</p>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Monto destino</label>
-                <input type="text" name="amount_to" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" placeholder="$ 0,00" data-transfer-amount-to data-money-mask="true" data-money-symbol="$" inputmode="decimal" autocomplete="off" required>
-                <p class="mt-1 text-[11px] text-slate-500" data-transfer-target-available>Disponible actual: -</p>
-                <p class="mt-1 text-[11px] font-semibold text-slate-600" data-transfer-target-result>Selecciona una cuenta destino para calcular el disponible luego de acreditar.</p>
-              </div>
-            </div>
-            <p class="rounded-xl border border-sky-100 bg-sky-50 px-3 py-2 text-xs text-sky-700" data-transfer-hint>
-              Selecciona cuenta destino, fecha y monto para ver conversion sugerida.
-            </p>
-            <div class="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" data-transfer-bank-fields>
-              <div class="grid gap-3 md:grid-cols-2">
-                <div>
-                  <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Metodo de pago</label>
-                  <select name="transfer_payment_method" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" data-transfer-method required>
-                    <option value="">Selecciona un metodo</option>
-                    <option value="third_party_transfer">Transferencia a tercero</option>
-                    <option value="interbank_transfer">Transferencia a otro banco</option>
-                    <option value="mobile_payment">Pago movil</option>
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Referencia</label>
-                  <input type="text" name="reference" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" inputmode="numeric" maxlength="4" minlength="4" pattern="[0-9]{4}" title="La referencia debe tener exactamente 4 digitos" placeholder="4 digitos" data-transfer-reference required>
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Comision</label>
-                  <input type="text" name="commission_amount" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 disabled:bg-slate-100 disabled:text-slate-400" placeholder="$ 0,00" data-transfer-commission-amount data-money-mask="true" data-money-symbol="$" inputmode="decimal" autocomplete="off" disabled>
-                </div>
-              </div>
-              <div>
-                <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Quien paga la comision</label>
-                <select name="commission_account_id" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 disabled:bg-slate-100 disabled:text-slate-400" data-transfer-commission-account disabled>
-                  <option value="">Selecciona una cuenta</option>
-                </select>
-              </div>
-              <p class="text-[11px] text-slate-500" data-transfer-commission-hint>
-                La comision se habilita para transferencia a otro banco y pago movil. Se calcula con la configuracion de envio de la cuenta origen (porcentaje, redondeo y minimo).
-              </p>
-              <p class="text-[11px] font-semibold text-slate-600" data-transfer-commission-result>
-                Selecciona metodo y cuenta pagadora para calcular el impacto de la comision.
-              </p>
-            </div>
-            <div class="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
-              <button type="button" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" data-transfer-close="true">Cancelar</button>
-              <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Registrar transferencia</button>
-            </div>
-          </form>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Monto origen</label>
+            <input type="text" name="amount_from" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" placeholder="$ 0,00" data-transfer-amount-from data-money-mask="true" data-money-symbol="$" inputmode="decimal" autocomplete="off" required>
+            <p class="mt-1 text-[11px] text-slate-500" data-transfer-origin-available>Disponible actual: -</p>
+            <p class="mt-1 text-[11px] font-semibold text-slate-600" data-transfer-origin-result>Ingresa un monto para calcular el saldo restante.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Monto destino</label>
+            <input type="text" name="amount_to" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" placeholder="$ 0,00" data-transfer-amount-to data-money-mask="true" data-money-symbol="$" inputmode="decimal" autocomplete="off" required>
+            <p class="mt-1 text-[11px] text-slate-500" data-transfer-target-available>Disponible actual: -</p>
+            <p class="mt-1 text-[11px] font-semibold text-slate-600" data-transfer-target-result>Selecciona una cuenta destino para calcular el disponible luego de acreditar.</p>
+          </div>
         </div>
-      </div>
-      <script type="application/json" id="accounts-transfer-data">
-        <%= raw ERB::Util.json_escape((@transfer_accounts_payload || []).to_json) %>
-      </script>
-      <script type="application/json" id="accounts-transfer-businesses">
-        <%= raw ERB::Util.json_escape((@transfer_businesses_payload || []).to_json) %>
-      </script>
-      <script type="application/json" id="accounts-transfer-rates">
-        <%= raw ERB::Util.json_escape((@transfer_latest_rates || {}).to_json) %>
-      </script>
-      <script>
-        (() => {
-          const parseJsonEl = (id, fallback) => {
-            const el = document.getElementById(id);
-            if (!el) return fallback;
-            try {
-              return JSON.parse(el.textContent || JSON.stringify(fallback));
-            } catch (_error) {
-              return fallback;
-            }
-          };
+        <p class="rounded-xl border border-sky-100 bg-sky-50 px-3 py-2 text-xs text-sky-700" data-transfer-hint>
+          Selecciona cuenta destino, fecha y monto para ver conversion sugerida.
+        </p>
+        <div class="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" data-transfer-bank-fields>
+          <div class="grid gap-3 md:grid-cols-2">
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Metodo de pago</label>
+              <select name="transfer_payment_method" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" data-transfer-method required>
+                <option value="">Selecciona un metodo</option>
+                <option value="third_party_transfer">Transferencia a tercero</option>
+                <option value="interbank_transfer">Transferencia a otro banco</option>
+                <option value="mobile_payment">Pago movil</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Referencia</label>
+              <input type="text" name="reference" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700" inputmode="numeric" maxlength="4" minlength="4" pattern="[0-9]{4}" title="La referencia debe tener exactamente 4 digitos" placeholder="4 digitos" data-transfer-reference required>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Comision</label>
+              <input type="text" name="commission_amount" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 disabled:bg-slate-100 disabled:text-slate-400" placeholder="$ 0,00" data-transfer-commission-amount data-money-mask="true" data-money-symbol="$" inputmode="decimal" autocomplete="off" disabled>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Quien paga la comision</label>
+            <select name="commission_account_id" class="mt-1 block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 disabled:bg-slate-100 disabled:text-slate-400" data-transfer-commission-account disabled>
+              <option value="">Selecciona una cuenta</option>
+            </select>
+          </div>
+          <p class="text-[11px] text-slate-500" data-transfer-commission-hint>
+            La comision se habilita para transferencia a otro banco y pago movil. Se calcula con la configuracion de envio de la cuenta origen (porcentaje, redondeo y minimo).
+          </p>
+          <p class="text-[11px] font-semibold text-slate-600" data-transfer-commission-result>
+            Selecciona metodo y cuenta pagadora para calcular el impacto de la comision.
+          </p>
+        </div>
+        <div class="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+          <button type="button" class="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" data-transfer-close="true">Cancelar</button>
+          <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Registrar transferencia</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script type="application/json" id="accounts-transfer-data">
+    <%= raw ERB::Util.json_escape((@transfer_accounts_payload || []).to_json) %>
+  </script>
+  <script type="application/json" id="accounts-transfer-businesses">
+    <%= raw ERB::Util.json_escape((@transfer_businesses_payload || []).to_json) %>
+  </script>
+  <script type="application/json" id="accounts-transfer-rates">
+    <%= raw ERB::Util.json_escape((@transfer_latest_rates || {}).to_json) %>
+  </script>
+  <script>
+    (() => {
+      const parseJsonEl = (id, fallback) => {
+        const el = document.getElementById(id);
+        if (!el) return fallback;
+        try {
+          return JSON.parse(el.textContent || JSON.stringify(fallback));
+        } catch (_error) {
+          return fallback;
+        }
+      };
 
-          const transferAccounts = parseJsonEl('accounts-transfer-data', []);
-          const transferBusinesses = parseJsonEl('accounts-transfer-businesses', []);
-          const latestRates = parseJsonEl('accounts-transfer-rates', { VES: 1 });
-          let accountsById = new Map(transferAccounts.map((account) => [String(account.id), account]));
-          const ratesCache = {};
+      const transferAccounts = parseJsonEl('accounts-transfer-data', []);
+      const transferBusinesses = parseJsonEl('accounts-transfer-businesses', []);
+      const latestRates = parseJsonEl('accounts-transfer-rates', { VES: 1 });
+      let accountsById = new Map(transferAccounts.map((account) => [String(account.id), account]));
+      const ratesCache = {};
 
-          // Estado de alcance: 'same_business' | 'other_business'
-          let currentTransferScope = 'same_business';
-          let selectedBusinessId = null;
+      // Estado de alcance: 'same_business' | 'other_business'
+      let currentTransferScope = 'same_business';
+      let selectedBusinessId = null;
 
-          const rebuildAccountsMapForScope = () => {
-            let sourceAccounts = [];
-            if (currentTransferScope === 'same_business') {
-              sourceAccounts = transferAccounts.slice();
+      const rebuildAccountsMapForScope = () => {
+        let sourceAccounts = [];
+        if (currentTransferScope === 'same_business') {
+          sourceAccounts = transferAccounts.slice();
+        } else {
+          const biz = transferBusinesses.find((b) => String(b.id) === String(selectedBusinessId));
+          sourceAccounts = biz ? (biz.accounts || []) : [];
+        }
+
+        // Merge in any existing origin placeholder (keeps current origin data when modal open)
+        if (typeof currentOrigin !== 'undefined' && currentOrigin && currentOrigin.id) {
+          const exists = sourceAccounts.find((a) => String(a.id) === String(currentOrigin.id));
+          if (!exists) sourceAccounts.unshift(currentOrigin);
+        }
+
+        accountsById = new Map(sourceAccounts.map((account) => [String(account.id), account]));
+      };
+
+      const parseDecimal = (raw, inputEl = null) => {
+        if (inputEl && window.MoneyInputMask?.parseValue) {
+          return Number(window.MoneyInputMask.parseValue(inputEl) || 0);
+        }
+
+        const cleaned = String(raw || '').trim().replace(/\s/g, '').replace(/[^\d.,-]/g, '');
+        if (!cleaned) return 0;
+        const normalized = cleaned.includes(',') ? cleaned.replace(/\./g, '').replace(',', '.') : cleaned;
+        const parsed = Number.parseFloat(normalized);
+        return Number.isFinite(parsed) ? parsed : 0;
+      };
+
+      const applyMoneySymbol = (input, symbol) => {
+        if (!input) return;
+        const safeSymbol = String(symbol || '$').trim() || '$';
+        input.dataset.moneySymbol = safeSymbol;
+        input.placeholder = `${safeSymbol} 0,00`;
+
+        const currentValue = parseDecimal(input.value, input);
+        if (window.MoneyInputMask?.setValue) {
+          window.MoneyInputMask.setValue(input, currentValue, safeSymbol);
+          return;
+        }
+
+        if (!Number.isFinite(currentValue) || currentValue <= 0) {
+          input.value = '';
+          return;
+        }
+
+        input.value = String(currentValue).replace('.', ',');
+      };
+
+      const formatMoneyText = (value, symbol) => {
+        if (window.MoneyInputMask?.formatMoney) {
+          return window.MoneyInputMask.formatMoney(Number(value || 0), symbol || '$');
+        }
+
+        const safeValue = Number.isFinite(Number(value)) ? Number(value) : 0;
+        return `${symbol || '$'} ${safeValue.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      };
+
+      const setTone = (element, tone) => {
+        if (!element) return;
+
+        element.classList.remove('text-slate-600', 'text-slate-500', 'text-emerald-700', 'text-rose-600', 'text-sky-700');
+
+        if (tone === 'success') {
+          element.classList.add('text-emerald-700');
+          return;
+        }
+
+        if (tone === 'danger') {
+          element.classList.add('text-rose-600');
+          return;
+        }
+
+        if (tone === 'info') {
+          element.classList.add('text-sky-700');
+          return;
+        }
+
+        element.classList.add('text-slate-600');
+      };
+
+      const formatDateInput = (date) => {
+        if (!(date instanceof Date)) return '';
+        const dd = String(date.getDate()).padStart(2, '0');
+        const mm = String(date.getMonth() + 1).padStart(2, '0');
+        const yyyy = date.getFullYear();
+        return `${dd}-${mm}-${yyyy}`;
+      };
+
+      const parseDateInput = (raw) => {
+        const value = String(raw || '').trim();
+        if (!value) return null;
+
+        const match = value.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
+        if (!match) return null;
+
+        const date = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
+        if (
+          date.getFullYear() !== Number(match[3]) ||
+          date.getMonth() !== Number(match[2]) - 1 ||
+          date.getDate() !== Number(match[1])
+        ) {
+          return null;
+        }
+
+        return date;
+      };
+
+      const isoDate = (date) => {
+        const dd = String(date.getDate()).padStart(2, '0');
+        const mm = String(date.getMonth() + 1).padStart(2, '0');
+        const yyyy = date.getFullYear();
+        return `${yyyy}-${mm}-${dd}`;
+      };
+
+      const usesHistoricalRate = (currency) => ['USD', 'EUR'].includes(String(currency || '').toUpperCase());
+
+      const pickRate = (ratesByDate, currencyCode) => {
+        const code = String(currencyCode || '').toUpperCase();
+        if (code === 'VES') return 1;
+        if (usesHistoricalRate(code)) return Number(ratesByDate[code] || 0);
+        return Number(latestRates[code] || 0);
+      };
+
+      const loadRatesForDate = async (date) => {
+        const key = isoDate(date);
+        if (ratesCache[key]) return ratesCache[key];
+
+        const response = await fetch(`/tasa_cambios/rates_for_date?fecha=${encodeURIComponent(key)}`);
+        if (!response.ok) return null;
+
+        const payload = await response.json();
+        ratesCache[key] = payload?.rates || null;
+        return ratesCache[key];
+      };
+
+      const modal = document.getElementById('accounts-transfer-modal');
+      const form = document.getElementById('accounts-transfer-form');
+      if (!modal || !form) return;
+      if (modal.dataset.transferModalBound === 'true') return;
+      modal.dataset.transferModalBound = 'true';
+
+      const originLabel = modal.querySelector('[data-transfer-origin-label]');
+      const originField = modal.querySelector('[data-transfer-origin-field]');
+      const targetSelect = modal.querySelector('[data-transfer-target]');
+      const dateInput = modal.querySelector('[data-transfer-date]');
+      const amountFromInput = modal.querySelector('[data-transfer-amount-from]');
+      const amountToInput = modal.querySelector('[data-transfer-amount-to]');
+      const originAvailable = modal.querySelector('[data-transfer-origin-available]');
+      const originResult = modal.querySelector('[data-transfer-origin-result]');
+      const targetAvailable = modal.querySelector('[data-transfer-target-available]');
+      const targetResult = modal.querySelector('[data-transfer-target-result]');
+      const hint = modal.querySelector('[data-transfer-hint]');
+      const methodSelect = modal.querySelector('[data-transfer-method]');
+      const referenceInput = modal.querySelector('[data-transfer-reference]');
+      const scopeSelect = modal.querySelector('[data-transfer-scope]');
+      const businessSelect = modal.querySelector('[data-transfer-business]');
+      const commissionAmountInput = modal.querySelector('[data-transfer-commission-amount]');
+      const commissionAccountSelect = modal.querySelector('[data-transfer-commission-account]');
+      const commissionHint = modal.querySelector('[data-transfer-commission-hint]');
+      const commissionResult = modal.querySelector('[data-transfer-commission-result]');
+      const bankFieldsBlock = modal.querySelector('[data-transfer-bank-fields]');
+      const allowNegativeInput = modal.querySelector('[data-transfer-allow-negative]');
+      const returnToInput = modal.querySelector('[data-transfer-return-to]');
+
+      let currentOrigin = null;
+      let destinationEdited = false;
+      let commissionEdited = false;
+      let closingTimer = null;
+
+      const sanitizeReference = () => {
+        if (!referenceInput) return '';
+
+        const digits = String(referenceInput.value || '').replace(/\D/g, '').slice(0, 4);
+        if (referenceInput.value !== digits) referenceInput.value = digits;
+        return digits;
+      };
+
+      const selectedTargetAccount = () => accountsById.get(String(targetSelect?.value || '')) || null;
+      const selectedCommissionAccount = () => accountsById.get(String(commissionAccountSelect?.value || '')) || null;
+      const commissionApplies = () => ['interbank_transfer', 'mobile_payment'].includes(String(methodSelect?.value || ''));
+      const originIsCashBox = () => String(currentOrigin?.account_type || '').toLowerCase() === 'cash_box';
+
+      const originSendCommissionConfig = () => {
+        const percent = Number.parseFloat(currentOrigin?.send_commission_percent || '0') || 0;
+        const minimum = Number.parseFloat(currentOrigin?.send_commission_min || '0') || 0;
+        const rounding = String(currentOrigin?.send_commission_rounding || 'superior').toLowerCase() === 'inferior'
+          ? 'inferior'
+          : 'superior';
+
+        return { percent, minimum, rounding };
+      };
+
+      const calculateOriginCommission = (amount) => {
+        const safeAmount = Number.isFinite(amount) ? Math.max(amount, 0) : 0;
+        const { percent, minimum, rounding } = originSendCommissionConfig();
+        const raw = safeAmount * (percent / 100);
+        const cents = rounding === 'inferior'
+          ? Math.floor(raw * 100)
+          : Math.round(raw * 100);
+        const rounded = cents / 100;
+        return Math.max(rounded, minimum);
+      };
+
+      const rebuildTargetOptions = () => {
+        if (!targetSelect) return;
+        targetSelect.innerHTML = '<option value="">Selecciona una cuenta</option>';
+
+        const groupedAccounts = new Map();
+
+        Array.from(accountsById.values()).forEach((account) => {
+          if (!currentOrigin || String(account.id) === String(currentOrigin.id)) return;
+
+          const label = String(account.group_label || 'Otros').trim() || 'Otros';
+          if (!groupedAccounts.has(label)) groupedAccounts.set(label, []);
+          groupedAccounts.get(label).push(account);
+        });
+
+        const sortedGroups = Array.from(groupedAccounts.entries()).sort((a, b) => {
+          const rankA = Number(a[1][0]?.group_rank ?? 99);
+          const rankB = Number(b[1][0]?.group_rank ?? 99);
+          if (rankA !== rankB) return rankA - rankB;
+          return a[0].localeCompare(b[0], 'es', { sensitivity: 'base' });
+        });
+
+        sortedGroups.forEach(([groupLabel, accounts]) => {
+          const groupElement = document.createElement('optgroup');
+          groupElement.label = groupLabel;
+
+          const sortedAccounts = [...accounts].sort((left, right) => {
+            const leftName = String(left.display_name || left.name || '').toLowerCase();
+            const rightName = String(right.display_name || right.name || '').toLowerCase();
+            return leftName.localeCompare(rightName, 'es', { sensitivity: 'base' });
+          });
+
+          sortedAccounts.forEach((account) => {
+            const option = document.createElement('option');
+            option.value = account.id;
+            const accountLabel = String(account.display_name || account.name || '').trim();
+            option.textContent = `${accountLabel} (${account.currency})`;
+            option.dataset.currency = account.currency;
+            option.dataset.symbol = account.symbol;
+            option.dataset.balance = account.balance;
+            option.dataset.accountType = account.account_type;
+            groupElement.appendChild(option);
+          });
+
+          targetSelect.appendChild(groupElement);
+        });
+      };
+
+      // Construir opciones de negocios en el select (solo negocios externos)
+      const buildBusinessOptions = () => {
+        if (!businessSelect) return;
+        const previous = businessSelect.value;
+        businessSelect.innerHTML = '<option value="">Selecciona un negocio</option>';
+        transferBusinesses.forEach((b) => {
+          const opt = document.createElement('option');
+          opt.value = b.id;
+          opt.textContent = String(b.name || `Negocio ${b.id}`);
+          businessSelect.appendChild(opt);
+        });
+        if (previous && businessSelect.querySelector(`option[value="${previous}"]`)) {
+          businessSelect.value = previous;
+        }
+      };
+
+      const rebuildCommissionPayerOptions = () => {
+        if (!commissionAccountSelect) return;
+
+        const previousValue = commissionAccountSelect.value;
+        commissionAccountSelect.innerHTML = '<option value="">Selecciona una cuenta</option>';
+
+        [currentOrigin, selectedTargetAccount()].forEach((account) => {
+          if (!account) return;
+
+          const option = document.createElement('option');
+          option.value = account.id;
+          const accountLabel = String(account.display_name || account.name || '').trim();
+          option.textContent = `${accountLabel} (${account.currency})`;
+          option.dataset.symbol = account.symbol;
+          option.dataset.currency = account.currency;
+          option.dataset.balance = account.balance;
+          commissionAccountSelect.appendChild(option);
+        });
+
+        if (previousValue && commissionAccountSelect.querySelector(`option[value="${previousValue}"]`)) {
+          commissionAccountSelect.value = previousValue;
+        } else if (currentOrigin) {
+          commissionAccountSelect.value = String(currentOrigin.id);
+        }
+      };
+
+      const setHint = (text) => {
+        if (!hint) return;
+        hint.textContent = text;
+      };
+
+      const updateBalanceSummaries = () => {
+        const targetAccount = selectedTargetAccount();
+        const commissionAccount = selectedCommissionAccount();
+        const originAmount = parseDecimal(amountFromInput?.value, amountFromInput);
+        const destinationAmount = parseDecimal(amountToInput?.value, amountToInput);
+        const commissionAmount = commissionApplies() ? parseDecimal(commissionAmountInput?.value, commissionAmountInput) : 0;
+
+        if (originAvailable && currentOrigin) {
+          originAvailable.textContent = `Disponible actual: ${formatMoneyText(currentOrigin.balance, currentOrigin.symbol)}`;
+        }
+
+        if (originResult && currentOrigin) {
+          const totalOriginDebit = originAmount + (commissionAccount && String(commissionAccount.id) === String(currentOrigin.id) ? commissionAmount : 0);
+
+          if (!(totalOriginDebit > 0)) {
+            originResult.textContent = 'Ingresa un monto para calcular el saldo restante.';
+            setTone(originResult, 'neutral');
+          } else {
+            const remaining = Number(currentOrigin.balance || 0) - totalOriginDebit;
+
+            if (remaining >= 0) {
+              originResult.textContent = `Disponible luego del debito: ${formatMoneyText(remaining, currentOrigin.symbol)}`;
+              setTone(originResult, 'success');
             } else {
-              const biz = transferBusinesses.find((b) => String(b.id) === String(selectedBusinessId));
-              sourceAccounts = biz ? (biz.accounts || []) : [];
+              originResult.textContent = `Saldo insuficiente: faltan ${formatMoneyText(Math.abs(remaining), currentOrigin.symbol)} para completar el debito.`;
+              setTone(originResult, 'danger');
             }
+          }
+        }
 
-            // Merge in any existing origin placeholder (keeps current origin data when modal open)
-            if (typeof currentOrigin !== 'undefined' && currentOrigin && currentOrigin.id) {
-              const exists = sourceAccounts.find((a) => String(a.id) === String(currentOrigin.id));
-              if (!exists) sourceAccounts.unshift(currentOrigin);
+        if (targetAvailable) {
+          if (targetAccount) {
+            targetAvailable.textContent = `Disponible actual: ${formatMoneyText(targetAccount.balance, targetAccount.symbol)}`;
+          } else {
+            targetAvailable.textContent = 'Disponible actual: -';
+          }
+        }
+
+        if (targetResult) {
+          if (!targetAccount || !(destinationAmount > 0)) {
+            targetResult.textContent = 'Selecciona una cuenta destino para calcular el disponible luego de acreditar.';
+            setTone(targetResult, 'neutral');
+          } else {
+            const afterCredit = Number(targetAccount.balance || 0) + destinationAmount;
+            targetResult.textContent = `Disponible luego de acreditar: ${formatMoneyText(afterCredit, targetAccount.symbol)}`;
+            setTone(targetResult, 'success');
+          }
+        }
+
+        if (commissionResult) {
+          if (!commissionApplies()) {
+            commissionResult.textContent = 'La comision no aplica para transferencia a tercero.';
+            setTone(commissionResult, 'neutral');
+          } else if (!commissionAccount) {
+            commissionResult.textContent = 'Selecciona cual cuenta pagara la comision.';
+            setTone(commissionResult, 'neutral');
+          } else {
+            const baseAvailable = Number(commissionAccount.balance || 0);
+            const afterTransferCredit = String(commissionAccount.id) === String(targetAccount?.id) ? destinationAmount : 0;
+            const availableForCommission = baseAvailable + afterTransferCredit;
+            const remainingAfterCommission = availableForCommission - commissionAmount;
+
+            if (remainingAfterCommission >= 0) {
+              commissionResult.textContent = `La comision se debitara en ${commissionAccount.name}. Disponible util: ${formatMoneyText(availableForCommission, commissionAccount.symbol)} · Restante: ${formatMoneyText(remainingAfterCommission, commissionAccount.symbol)}.`;
+              setTone(commissionResult, 'success');
+            } else {
+              commissionResult.textContent = `La cuenta ${commissionAccount.name} no cubre la comision. Faltan ${formatMoneyText(Math.abs(remainingAfterCommission), commissionAccount.symbol)}.`;
+              setTone(commissionResult, 'danger');
             }
+          }
+        }
+      };
 
-            accountsById = new Map(sourceAccounts.map((account) => [String(account.id), account]));
-          };
-
-          const parseDecimal = (raw, inputEl = null) => {
-            if (inputEl && window.MoneyInputMask?.parseValue) {
-              return Number(window.MoneyInputMask.parseValue(inputEl) || 0);
-            }
-
-            const cleaned = String(raw || '').trim().replace(/\s/g, '').replace(/[^\d.,-]/g, '');
-            if (!cleaned) return 0;
-            const normalized = cleaned.includes(',') ? cleaned.replace(/\./g, '').replace(',', '.') : cleaned;
-            const parsed = Number.parseFloat(normalized);
-            return Number.isFinite(parsed) ? parsed : 0;
-          };
-
-          const applyMoneySymbol = (input, symbol) => {
-            if (!input) return;
-            const safeSymbol = String(symbol || '$').trim() || '$';
-            input.dataset.moneySymbol = safeSymbol;
-            input.placeholder = `${safeSymbol} 0,00`;
-
-            const currentValue = parseDecimal(input.value, input);
+      const updateCommissionFieldState = () => {
+        if (originIsCashBox()) {
+          if (commissionAmountInput) {
+            commissionAmountInput.disabled = true;
             if (window.MoneyInputMask?.setValue) {
-              window.MoneyInputMask.setValue(input, currentValue, safeSymbol);
-              return;
-            }
-
-            if (!Number.isFinite(currentValue) || currentValue <= 0) {
-              input.value = '';
-              return;
-            }
-
-            input.value = String(currentValue).replace('.', ',');
-          };
-
-          const formatMoneyText = (value, symbol) => {
-            if (window.MoneyInputMask?.formatMoney) {
-              return window.MoneyInputMask.formatMoney(Number(value || 0), symbol || '$');
-            }
-
-            const safeValue = Number.isFinite(Number(value)) ? Number(value) : 0;
-            return `${symbol || '$'} ${safeValue.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-          };
-
-          const setTone = (element, tone) => {
-            if (!element) return;
-
-            element.classList.remove('text-slate-600', 'text-slate-500', 'text-emerald-700', 'text-rose-600', 'text-sky-700');
-
-            if (tone === 'success') {
-              element.classList.add('text-emerald-700');
-              return;
-            }
-
-            if (tone === 'danger') {
-              element.classList.add('text-rose-600');
-              return;
-            }
-
-            if (tone === 'info') {
-              element.classList.add('text-sky-700');
-              return;
-            }
-
-            element.classList.add('text-slate-600');
-          };
-
-          const formatDateInput = (date) => {
-            if (!(date instanceof Date)) return '';
-            const dd = String(date.getDate()).padStart(2, '0');
-            const mm = String(date.getMonth() + 1).padStart(2, '0');
-            const yyyy = date.getFullYear();
-            return `${dd}-${mm}-${yyyy}`;
-          };
-
-          const parseDateInput = (raw) => {
-            const value = String(raw || '').trim();
-            if (!value) return null;
-
-            const match = value.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/);
-            if (!match) return null;
-
-            const date = new Date(Number(match[3]), Number(match[2]) - 1, Number(match[1]));
-            if (
-              date.getFullYear() !== Number(match[3]) ||
-              date.getMonth() !== Number(match[2]) - 1 ||
-              date.getDate() !== Number(match[1])
-            ) {
-              return null;
-            }
-
-            return date;
-          };
-
-          const isoDate = (date) => {
-            const dd = String(date.getDate()).padStart(2, '0');
-            const mm = String(date.getMonth() + 1).padStart(2, '0');
-            const yyyy = date.getFullYear();
-            return `${yyyy}-${mm}-${dd}`;
-          };
-
-          const usesHistoricalRate = (currency) => ['USD', 'EUR'].includes(String(currency || '').toUpperCase());
-
-          const pickRate = (ratesByDate, currencyCode) => {
-            const code = String(currencyCode || '').toUpperCase();
-            if (code === 'VES') return 1;
-            if (usesHistoricalRate(code)) return Number(ratesByDate[code] || 0);
-            return Number(latestRates[code] || 0);
-          };
-
-          const loadRatesForDate = async (date) => {
-            const key = isoDate(date);
-            if (ratesCache[key]) return ratesCache[key];
-
-            const response = await fetch(`/tasa_cambios/rates_for_date?fecha=${encodeURIComponent(key)}`);
-            if (!response.ok) return null;
-
-            const payload = await response.json();
-            ratesCache[key] = payload?.rates || null;
-            return ratesCache[key];
-          };
-
-          const modal = document.getElementById('accounts-transfer-modal');
-          const form = document.getElementById('accounts-transfer-form');
-          if (!modal || !form) return;
-          if (modal.dataset.transferModalBound === 'true') return;
-          modal.dataset.transferModalBound = 'true';
-
-          const originLabel = modal.querySelector('[data-transfer-origin-label]');
-          const originField = modal.querySelector('[data-transfer-origin-field]');
-          const targetSelect = modal.querySelector('[data-transfer-target]');
-          const dateInput = modal.querySelector('[data-transfer-date]');
-          const amountFromInput = modal.querySelector('[data-transfer-amount-from]');
-          const amountToInput = modal.querySelector('[data-transfer-amount-to]');
-          const originAvailable = modal.querySelector('[data-transfer-origin-available]');
-          const originResult = modal.querySelector('[data-transfer-origin-result]');
-          const targetAvailable = modal.querySelector('[data-transfer-target-available]');
-          const targetResult = modal.querySelector('[data-transfer-target-result]');
-          const hint = modal.querySelector('[data-transfer-hint]');
-          const methodSelect = modal.querySelector('[data-transfer-method]');
-          const referenceInput = modal.querySelector('[data-transfer-reference]');
-          const scopeSelect = modal.querySelector('[data-transfer-scope]');
-          const businessSelect = modal.querySelector('[data-transfer-business]');
-          const commissionAmountInput = modal.querySelector('[data-transfer-commission-amount]');
-          const commissionAccountSelect = modal.querySelector('[data-transfer-commission-account]');
-          const commissionHint = modal.querySelector('[data-transfer-commission-hint]');
-          const commissionResult = modal.querySelector('[data-transfer-commission-result]');
-          const bankFieldsBlock = modal.querySelector('[data-transfer-bank-fields]');
-          const allowNegativeInput = modal.querySelector('[data-transfer-allow-negative]');
-          const returnToInput = modal.querySelector('[data-transfer-return-to]');
-
-          let currentOrigin = null;
-          let destinationEdited = false;
-          let commissionEdited = false;
-          let closingTimer = null;
-
-          const sanitizeReference = () => {
-            if (!referenceInput) return '';
-
-            const digits = String(referenceInput.value || '').replace(/\D/g, '').slice(0, 4);
-            if (referenceInput.value !== digits) referenceInput.value = digits;
-            return digits;
-          };
-
-          const selectedTargetAccount = () => accountsById.get(String(targetSelect?.value || '')) || null;
-          const selectedCommissionAccount = () => accountsById.get(String(commissionAccountSelect?.value || '')) || null;
-          const commissionApplies = () => ['interbank_transfer', 'mobile_payment'].includes(String(methodSelect?.value || ''));
-          const originIsCashBox = () => String(currentOrigin?.account_type || '').toLowerCase() === 'cash_box';
-
-          const originSendCommissionConfig = () => {
-            const percent = Number.parseFloat(currentOrigin?.send_commission_percent || '0') || 0;
-            const minimum = Number.parseFloat(currentOrigin?.send_commission_min || '0') || 0;
-            const rounding = String(currentOrigin?.send_commission_rounding || 'superior').toLowerCase() === 'inferior'
-              ? 'inferior'
-              : 'superior';
-
-            return { percent, minimum, rounding };
-          };
-
-          const calculateOriginCommission = (amount) => {
-            const safeAmount = Number.isFinite(amount) ? Math.max(amount, 0) : 0;
-            const { percent, minimum, rounding } = originSendCommissionConfig();
-            const raw = safeAmount * (percent / 100);
-            const cents = rounding === 'inferior'
-              ? Math.floor(raw * 100)
-              : Math.round(raw * 100);
-            const rounded = cents / 100;
-            return Math.max(rounded, minimum);
-          };
-
-          const rebuildTargetOptions = () => {
-            if (!targetSelect) return;
-            targetSelect.innerHTML = '<option value="">Selecciona una cuenta</option>';
-
-            const groupedAccounts = new Map();
-
-            Array.from(accountsById.values()).forEach((account) => {
-              if (!currentOrigin || String(account.id) === String(currentOrigin.id)) return;
-
-              const label = String(account.group_label || 'Otros').trim() || 'Otros';
-              if (!groupedAccounts.has(label)) groupedAccounts.set(label, []);
-              groupedAccounts.get(label).push(account);
-            });
-
-            const sortedGroups = Array.from(groupedAccounts.entries()).sort((a, b) => {
-              const rankA = Number(a[1][0]?.group_rank ?? 99);
-              const rankB = Number(b[1][0]?.group_rank ?? 99);
-              if (rankA !== rankB) return rankA - rankB;
-              return a[0].localeCompare(b[0], 'es', { sensitivity: 'base' });
-            });
-
-            sortedGroups.forEach(([groupLabel, accounts]) => {
-              const groupElement = document.createElement('optgroup');
-              groupElement.label = groupLabel;
-
-              const sortedAccounts = [...accounts].sort((left, right) => {
-                const leftName = String(left.display_name || left.name || '').toLowerCase();
-                const rightName = String(right.display_name || right.name || '').toLowerCase();
-                return leftName.localeCompare(rightName, 'es', { sensitivity: 'base' });
-              });
-
-              sortedAccounts.forEach((account) => {
-                const option = document.createElement('option');
-                option.value = account.id;
-                const accountLabel = String(account.display_name || account.name || '').trim();
-                option.textContent = `${accountLabel} (${account.currency})`;
-                option.dataset.currency = account.currency;
-                option.dataset.symbol = account.symbol;
-                option.dataset.balance = account.balance;
-                option.dataset.accountType = account.account_type;
-                groupElement.appendChild(option);
-              });
-
-              targetSelect.appendChild(groupElement);
-            });
-          };
-
-          // Construir opciones de negocios en el select (solo negocios externos)
-          const buildBusinessOptions = () => {
-            if (!businessSelect) return;
-            const previous = businessSelect.value;
-            businessSelect.innerHTML = '<option value="">Selecciona un negocio</option>';
-            transferBusinesses.forEach((b) => {
-              const opt = document.createElement('option');
-              opt.value = b.id;
-              opt.textContent = String(b.name || `Negocio ${b.id}`);
-              businessSelect.appendChild(opt);
-            });
-            if (previous && businessSelect.querySelector(`option[value="${previous}"]`)) {
-              businessSelect.value = previous;
-            }
-          };
-
-          const rebuildCommissionPayerOptions = () => {
-            if (!commissionAccountSelect) return;
-
-            const previousValue = commissionAccountSelect.value;
-            commissionAccountSelect.innerHTML = '<option value="">Selecciona una cuenta</option>';
-
-            [currentOrigin, selectedTargetAccount()].forEach((account) => {
-              if (!account) return;
-
-              const option = document.createElement('option');
-              option.value = account.id;
-              const accountLabel = String(account.display_name || account.name || '').trim();
-              option.textContent = `${accountLabel} (${account.currency})`;
-              option.dataset.symbol = account.symbol;
-              option.dataset.currency = account.currency;
-              option.dataset.balance = account.balance;
-              commissionAccountSelect.appendChild(option);
-            });
-
-            if (previousValue && commissionAccountSelect.querySelector(`option[value="${previousValue}"]`)) {
-              commissionAccountSelect.value = previousValue;
-            } else if (currentOrigin) {
-              commissionAccountSelect.value = String(currentOrigin.id);
-            }
-          };
-
-          const setHint = (text) => {
-            if (!hint) return;
-            hint.textContent = text;
-          };
-
-          const updateBalanceSummaries = () => {
-            const targetAccount = selectedTargetAccount();
-            const commissionAccount = selectedCommissionAccount();
-            const originAmount = parseDecimal(amountFromInput?.value, amountFromInput);
-            const destinationAmount = parseDecimal(amountToInput?.value, amountToInput);
-            const commissionAmount = commissionApplies() ? parseDecimal(commissionAmountInput?.value, commissionAmountInput) : 0;
-
-            if (originAvailable && currentOrigin) {
-              originAvailable.textContent = `Disponible actual: ${formatMoneyText(currentOrigin.balance, currentOrigin.symbol)}`;
-            }
-
-            if (originResult && currentOrigin) {
-              const totalOriginDebit = originAmount + (commissionAccount && String(commissionAccount.id) === String(currentOrigin.id) ? commissionAmount : 0);
-
-              if (!(totalOriginDebit > 0)) {
-                originResult.textContent = 'Ingresa un monto para calcular el saldo restante.';
-                setTone(originResult, 'neutral');
-              } else {
-                const remaining = Number(currentOrigin.balance || 0) - totalOriginDebit;
-
-                if (remaining >= 0) {
-                  originResult.textContent = `Disponible luego del debito: ${formatMoneyText(remaining, currentOrigin.symbol)}`;
-                  setTone(originResult, 'success');
-                } else {
-                  originResult.textContent = `Saldo insuficiente: faltan ${formatMoneyText(Math.abs(remaining), currentOrigin.symbol)} para completar el debito.`;
-                  setTone(originResult, 'danger');
-                }
-              }
-            }
-
-            if (targetAvailable) {
-              if (targetAccount) {
-                targetAvailable.textContent = `Disponible actual: ${formatMoneyText(targetAccount.balance, targetAccount.symbol)}`;
-              } else {
-                targetAvailable.textContent = 'Disponible actual: -';
-              }
-            }
-
-            if (targetResult) {
-              if (!targetAccount || !(destinationAmount > 0)) {
-                targetResult.textContent = 'Selecciona una cuenta destino para calcular el disponible luego de acreditar.';
-                setTone(targetResult, 'neutral');
-              } else {
-                const afterCredit = Number(targetAccount.balance || 0) + destinationAmount;
-                targetResult.textContent = `Disponible luego de acreditar: ${formatMoneyText(afterCredit, targetAccount.symbol)}`;
-                setTone(targetResult, 'success');
-              }
-            }
-
-            if (commissionResult) {
-              if (!commissionApplies()) {
-                commissionResult.textContent = 'La comision no aplica para transferencia a tercero.';
-                setTone(commissionResult, 'neutral');
-              } else if (!commissionAccount) {
-                commissionResult.textContent = 'Selecciona cual cuenta pagara la comision.';
-                setTone(commissionResult, 'neutral');
-              } else {
-                const baseAvailable = Number(commissionAccount.balance || 0);
-                const afterTransferCredit = String(commissionAccount.id) === String(targetAccount?.id) ? destinationAmount : 0;
-                const availableForCommission = baseAvailable + afterTransferCredit;
-                const remainingAfterCommission = availableForCommission - commissionAmount;
-
-                if (remainingAfterCommission >= 0) {
-                  commissionResult.textContent = `La comision se debitara en ${commissionAccount.name}. Disponible util: ${formatMoneyText(availableForCommission, commissionAccount.symbol)} · Restante: ${formatMoneyText(remainingAfterCommission, commissionAccount.symbol)}.`;
-                  setTone(commissionResult, 'success');
-                } else {
-                  commissionResult.textContent = `La cuenta ${commissionAccount.name} no cubre la comision. Faltan ${formatMoneyText(Math.abs(remainingAfterCommission), commissionAccount.symbol)}.`;
-                  setTone(commissionResult, 'danger');
-                }
-              }
-            }
-          };
-
-          const updateCommissionFieldState = () => {
-            if (originIsCashBox()) {
-              if (commissionAmountInput) {
-                commissionAmountInput.disabled = true;
-                if (window.MoneyInputMask?.setValue) {
-                  window.MoneyInputMask.setValue(commissionAmountInput, 0, currentOrigin?.symbol || '$');
-                } else {
-                  commissionAmountInput.value = '';
-                }
-              }
-              if (commissionAccountSelect) {
-                commissionAccountSelect.disabled = true;
-                commissionAccountSelect.value = '';
-              }
-              if (commissionHint) {
-                commissionHint.textContent = 'Desde caja efectivo no se registra comision en transferencias.';
-              }
-              if (commissionResult) {
-                commissionResult.textContent = 'No aplica comision para origen en caja efectivo.';
-                setTone(commissionResult, 'neutral');
-              }
-              updateBalanceSummaries();
-              return;
-            }
-
-            const enabled = commissionApplies();
-
-            if (commissionAmountInput) commissionAmountInput.disabled = !enabled;
-            if (commissionAccountSelect) commissionAccountSelect.disabled = !enabled;
-
-            if (!enabled) {
-              commissionEdited = false;
-              if (commissionAmountInput) applyMoneySymbol(commissionAmountInput, currentOrigin?.symbol || '$');
-              if (window.MoneyInputMask?.setValue && commissionAmountInput) {
-                window.MoneyInputMask.setValue(commissionAmountInput, 0, currentOrigin?.symbol || '$');
-              }
-            }
-
-            if (commissionHint) {
-              const { percent, minimum } = originSendCommissionConfig();
-              const originSymbol = currentOrigin?.symbol || '$';
-              const minimumLabel = formatMoneyText(minimum, originSymbol);
-              commissionHint.textContent = enabled
-                ? `Comision sugerida segun cuenta origen: ${percent.toFixed(2).replace('.', ',')} % (minimo ${minimumLabel}). Puedes ajustarla manualmente y elegir cual de las dos cuentas la paga.`
-                : 'La comision se habilita para transferencia a otro banco y pago movil. Para transferencia a tercero no aplica.';
-            }
-
-            rebuildCommissionPayerOptions();
-            syncSuggestedCommission(true);
-            updateBalanceSummaries();
-          };
-
-          const syncSuggestedCommission = async (force = false) => {
-            if (!commissionApplies() || !currentOrigin || !commissionAmountInput) {
-              updateBalanceSummaries();
-              return;
-            }
-
-            const payerAccount = selectedCommissionAccount() || currentOrigin;
-            applyMoneySymbol(commissionAmountInput, payerAccount.symbol || currentOrigin.symbol || '$');
-
-            const originAmount = parseDecimal(amountFromInput?.value, amountFromInput);
-            const transferDate = parseDateInput(dateInput?.value);
-
-            if (!(originAmount > 0)) {
-              if (window.MoneyInputMask?.setValue && (force || !commissionEdited)) {
-                window.MoneyInputMask.setValue(commissionAmountInput, 0, payerAccount.symbol || '$');
-              }
-              updateBalanceSummaries();
-              return;
-            }
-
-            let suggested = calculateOriginCommission(originAmount);
-
-            if (transferDate && String(currentOrigin.currency).toUpperCase() !== String(payerAccount.currency).toUpperCase()) {
-              const rates = await loadRatesForDate(transferDate);
-              const fromRate = rates ? pickRate(rates, currentOrigin.currency) : 0;
-              const toRate = rates ? pickRate(rates, payerAccount.currency) : 0;
-              if (fromRate > 0 && toRate > 0) {
-                suggested = (suggested * fromRate) / toRate;
-              }
-            }
-
-            if (force || !commissionEdited) {
-              if (window.MoneyInputMask?.setValue) {
-                window.MoneyInputMask.setValue(commissionAmountInput, suggested, payerAccount.symbol || '$');
-              } else {
-                commissionAmountInput.value = suggested.toFixed(2).replace('.', ',');
-              }
-            }
-
-            updateBalanceSummaries();
-          };
-
-          const updateSuggestedAmount = async () => {
-            if (!currentOrigin || !targetSelect || !dateInput || !amountFromInput || !amountToInput) return;
-
-            const targetOption = targetSelect.options[targetSelect.selectedIndex];
-            const targetCurrency = targetOption?.dataset?.currency;
-            const fromAmount = parseDecimal(amountFromInput.value, amountFromInput);
-            const parsedDate = parseDateInput(dateInput.value);
-
-            if (!targetCurrency || !(fromAmount > 0) || !parsedDate) {
-              setHint('Selecciona cuenta destino, fecha y monto para ver conversion sugerida.');
-              return;
-            }
-
-            if (String(currentOrigin.currency).toUpperCase() === String(targetCurrency).toUpperCase()) {
-              if (!destinationEdited) {
-                if (window.MoneyInputMask?.setValue) {
-                  window.MoneyInputMask.setValue(amountToInput, fromAmount, targetOption.dataset.symbol);
-                } else {
-                  amountToInput.value = fromAmount.toFixed(2).replace('.', ',');
-                }
-              }
-              setHint('Misma moneda: se sugiere el mismo monto en origen y destino.');
-              updateBalanceSummaries();
-              return;
-            }
-
-            const rates = await loadRatesForDate(parsedDate);
-            if (!rates) {
-              setHint('No se pudo obtener tasas para la fecha seleccionada.');
-              return;
-            }
-
-            const fromRate = pickRate(rates, currentOrigin.currency);
-            const toRate = pickRate(rates, targetCurrency);
-            if (!(fromRate > 0) || !(toRate > 0)) {
-              setHint('No hay tasa disponible para convertir entre estas monedas.');
-              return;
-            }
-
-            const suggested = (fromAmount * fromRate) / toRate;
-            if (!destinationEdited) {
-              if (window.MoneyInputMask?.setValue) {
-                window.MoneyInputMask.setValue(amountToInput, suggested, targetOption.dataset.symbol);
-              } else {
-                amountToInput.value = suggested.toFixed(2).replace('.', ',');
-              }
-            }
-
-            setHint(`Sugerido: ${currentOrigin.symbol} ${fromAmount.toFixed(2)} -> ${targetOption.dataset.symbol} ${suggested.toFixed(2)} (puedes editar manualmente el destino).`);
-            updateBalanceSummaries();
-          };
-
-          const openModal = (originData) => {
-            if (closingTimer) {
-              window.clearTimeout(closingTimer);
-              closingTimer = null;
-            }
-
-            currentOrigin = originData;
-            destinationEdited = false;
-            commissionEdited = false;
-
-            form.action = `/cuentas/${originData.id}/transfer`;
-            if (returnToInput) {
-              returnToInput.value = `${window.location.pathname}${window.location.search}`;
-            }
-            if (originField) originField.value = `${originData.name} (${originData.currency})`;
-            if (originLabel) originLabel.textContent = `Origen: ${originData.name} · Moneda ${originData.currency}`;
-
-            // Inicializar selects de alcance/negocio y reconstruir cuentas disponibles
-            if (scopeSelect) {
-              currentTransferScope = 'same_business';
-              scopeSelect.value = 'same_business';
-            }
-            if (businessSelect) {
-              businessSelect.value = '';
-              businessSelect.hidden = true;
-              buildBusinessOptions();
-            }
-
-            rebuildAccountsMapForScope();
-            rebuildTargetOptions();
-            if (targetSelect) targetSelect.value = '';
-            if (methodSelect) methodSelect.value = '';
-            if (referenceInput) referenceInput.value = '';
-            if (allowNegativeInput) allowNegativeInput.value = '0';
-            if (amountFromInput) amountFromInput.value = '';
-            if (amountToInput) amountToInput.value = '';
-            if (amountFromInput) applyMoneySymbol(amountFromInput, originData.symbol);
-            if (amountToInput) applyMoneySymbol(amountToInput, '$');
-            if (commissionAmountInput) {
+              window.MoneyInputMask.setValue(commissionAmountInput, 0, currentOrigin?.symbol || '$');
+            } else {
               commissionAmountInput.value = '';
-              applyMoneySymbol(commissionAmountInput, originData.symbol);
             }
-            if (dateInput) dateInput.value = formatDateInput(new Date());
-            setHint('Selecciona cuenta destino, fecha y monto para ver conversion sugerida.');
+          }
+          if (commissionAccountSelect) {
+            commissionAccountSelect.disabled = true;
+            commissionAccountSelect.value = '';
+          }
+          if (commissionHint) {
+            commissionHint.textContent = 'Desde caja efectivo no se registra comision en transferencias.';
+          }
+          if (commissionResult) {
+            commissionResult.textContent = 'No aplica comision para origen en caja efectivo.';
+            setTone(commissionResult, 'neutral');
+          }
+          updateBalanceSummaries();
+          return;
+        }
 
-            if (bankFieldsBlock) {
-              bankFieldsBlock.classList.toggle('hidden', originIsCashBox());
-            }
-            if (methodSelect) {
-              methodSelect.required = !originIsCashBox();
-              if (originIsCashBox()) methodSelect.value = '';
-            }
-            if (referenceInput) {
-              referenceInput.required = !originIsCashBox();
-              if (originIsCashBox()) referenceInput.value = '';
-            }
+        const enabled = commissionApplies();
 
-            rebuildCommissionPayerOptions();
-            updateCommissionFieldState();
-            updateBalanceSummaries();
+        if (commissionAmountInput) commissionAmountInput.disabled = !enabled;
+        if (commissionAccountSelect) commissionAccountSelect.disabled = !enabled;
 
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            modal.classList.remove('is-leaving');
+        if (!enabled) {
+          commissionEdited = false;
+          if (commissionAmountInput) applyMoneySymbol(commissionAmountInput, currentOrigin?.symbol || '$');
+          if (window.MoneyInputMask?.setValue && commissionAmountInput) {
+            window.MoneyInputMask.setValue(commissionAmountInput, 0, currentOrigin?.symbol || '$');
+          }
+        }
 
-            window.requestAnimationFrame(() => {
-              modal.classList.add('is-visible');
-            });
+        if (commissionHint) {
+          const { percent, minimum } = originSendCommissionConfig();
+          const originSymbol = currentOrigin?.symbol || '$';
+          const minimumLabel = formatMoneyText(minimum, originSymbol);
+          commissionHint.textContent = enabled
+            ? `Comision sugerida segun cuenta origen: ${percent.toFixed(2).replace('.', ',')} % (minimo ${minimumLabel}). Puedes ajustarla manualmente y elegir cual de las dos cuentas la paga.`
+            : 'La comision se habilita para transferencia a otro banco y pago movil. Para transferencia a tercero no aplica.';
+        }
 
-            if (typeof window.initializeMaterializeDatepickers === 'function') {
-              window.initializeMaterializeDatepickers(modal);
-            }
-            if (window.MoneyInputMask?.init) {
-              window.MoneyInputMask.init(modal);
-            }
-          };
+        rebuildCommissionPayerOptions();
+        syncSuggestedCommission(true);
+        updateBalanceSummaries();
+      };
 
-          const closeModal = () => {
-            modal.classList.remove('is-visible');
-            modal.classList.add('is-leaving');
+      const syncSuggestedCommission = async (force = false) => {
+        if (!commissionApplies() || !currentOrigin || !commissionAmountInput) {
+          updateBalanceSummaries();
+          return;
+        }
 
-            if (closingTimer) {
-              window.clearTimeout(closingTimer);
-            }
+        const payerAccount = selectedCommissionAccount() || currentOrigin;
+        applyMoneySymbol(commissionAmountInput, payerAccount.symbol || currentOrigin.symbol || '$');
 
-            closingTimer = window.setTimeout(() => {
-              modal.classList.add('hidden');
-              modal.classList.remove('flex', 'is-leaving');
-              closingTimer = null;
-            }, 220);
-          };
+        const originAmount = parseDecimal(amountFromInput?.value, amountFromInput);
+        const transferDate = parseDateInput(dateInput?.value);
 
-          document.addEventListener('turbo:before-cache', closeModal);
+        if (!(originAmount > 0)) {
+          if (window.MoneyInputMask?.setValue && (force || !commissionEdited)) {
+            window.MoneyInputMask.setValue(commissionAmountInput, 0, payerAccount.symbol || '$');
+          }
+          updateBalanceSummaries();
+          return;
+        }
 
-          document.addEventListener('click', (event) => {
-            const trigger = event.target.closest('[data-transfer-trigger="true"]');
-            if (trigger) {
-              const originAccount = accountsById.get(String(trigger.dataset.originId || ''));
-              openModal(originAccount || {
-                id: trigger.dataset.originId,
-                name: trigger.dataset.originName,
-                currency: trigger.dataset.originCurrency,
-                symbol: trigger.dataset.originSymbol,
-                balance: Number(trigger.dataset.originBalance || 0),
-                account_type: trigger.dataset.originAccountType,
-              });
-              return;
-            }
+        let suggested = calculateOriginCommission(originAmount);
 
-            const closeTrigger = event.target.closest('[data-transfer-close="true"]');
-            if (closeTrigger) {
-              closeModal();
-            }
-          });
+        if (transferDate && String(currentOrigin.currency).toUpperCase() !== String(payerAccount.currency).toUpperCase()) {
+          const rates = await loadRatesForDate(transferDate);
+          const fromRate = rates ? pickRate(rates, currentOrigin.currency) : 0;
+          const toRate = rates ? pickRate(rates, payerAccount.currency) : 0;
+          if (fromRate > 0 && toRate > 0) {
+            suggested = (suggested * fromRate) / toRate;
+          }
+        }
 
-          scopeSelect?.addEventListener('change', () => {
-            currentTransferScope = scopeSelect.value || 'same_business';
-            if (currentTransferScope === 'other_business') {
-              if (businessSelect) businessSelect.hidden = false;
-              buildBusinessOptions();
+        if (force || !commissionEdited) {
+          if (window.MoneyInputMask?.setValue) {
+            window.MoneyInputMask.setValue(commissionAmountInput, suggested, payerAccount.symbol || '$');
+          } else {
+            commissionAmountInput.value = suggested.toFixed(2).replace('.', ',');
+          }
+        }
+
+        updateBalanceSummaries();
+      };
+
+      const updateSuggestedAmount = async () => {
+        if (!currentOrigin || !targetSelect || !dateInput || !amountFromInput || !amountToInput) return;
+
+        const targetOption = targetSelect.options[targetSelect.selectedIndex];
+        const targetCurrency = targetOption?.dataset?.currency;
+        const fromAmount = parseDecimal(amountFromInput.value, amountFromInput);
+        const parsedDate = parseDateInput(dateInput.value);
+
+        if (!targetCurrency || !(fromAmount > 0) || !parsedDate) {
+          setHint('Selecciona cuenta destino, fecha y monto para ver conversion sugerida.');
+          return;
+        }
+
+        if (String(currentOrigin.currency).toUpperCase() === String(targetCurrency).toUpperCase()) {
+          if (!destinationEdited) {
+            if (window.MoneyInputMask?.setValue) {
+              window.MoneyInputMask.setValue(amountToInput, fromAmount, targetOption.dataset.symbol);
             } else {
-              if (businessSelect) {
-                businessSelect.hidden = true;
-                businessSelect.value = '';
-              }
-              selectedBusinessId = null;
+              amountToInput.value = fromAmount.toFixed(2).replace('.', ',');
             }
+          }
+          setHint('Misma moneda: se sugiere el mismo monto en origen y destino.');
+          updateBalanceSummaries();
+          return;
+        }
 
-            rebuildAccountsMapForScope();
-            rebuildTargetOptions();
-            rebuildCommissionPayerOptions();
-            updateBalanceSummaries();
+        const rates = await loadRatesForDate(parsedDate);
+        if (!rates) {
+          setHint('No se pudo obtener tasas para la fecha seleccionada.');
+          return;
+        }
+
+        const fromRate = pickRate(rates, currentOrigin.currency);
+        const toRate = pickRate(rates, targetCurrency);
+        if (!(fromRate > 0) || !(toRate > 0)) {
+          setHint('No hay tasa disponible para convertir entre estas monedas.');
+          return;
+        }
+
+        const suggested = (fromAmount * fromRate) / toRate;
+        if (!destinationEdited) {
+          if (window.MoneyInputMask?.setValue) {
+            window.MoneyInputMask.setValue(amountToInput, suggested, targetOption.dataset.symbol);
+          } else {
+            amountToInput.value = suggested.toFixed(2).replace('.', ',');
+          }
+        }
+
+        setHint(`Sugerido: ${currentOrigin.symbol} ${fromAmount.toFixed(2)} -> ${targetOption.dataset.symbol} ${suggested.toFixed(2)} (puedes editar manualmente el destino).`);
+        updateBalanceSummaries();
+      };
+
+      const openModal = (originData) => {
+        if (closingTimer) {
+          window.clearTimeout(closingTimer);
+          closingTimer = null;
+        }
+
+        currentOrigin = originData;
+        destinationEdited = false;
+        commissionEdited = false;
+
+        form.action = `/cuentas/${originData.id}/transfer`;
+        if (returnToInput) {
+          returnToInput.value = `${window.location.pathname}${window.location.search}`;
+        }
+        if (originField) originField.value = `${originData.name} (${originData.currency})`;
+        if (originLabel) originLabel.textContent = `Origen: ${originData.name} · Moneda ${originData.currency}`;
+
+        // Inicializar selects de alcance/negocio y reconstruir cuentas disponibles
+        if (scopeSelect) {
+          currentTransferScope = 'same_business';
+          scopeSelect.value = 'same_business';
+        }
+        if (businessSelect) {
+          businessSelect.value = '';
+          businessSelect.hidden = true;
+          buildBusinessOptions();
+        }
+
+        rebuildAccountsMapForScope();
+        rebuildTargetOptions();
+        if (targetSelect) targetSelect.value = '';
+        if (methodSelect) methodSelect.value = '';
+        if (referenceInput) referenceInput.value = '';
+        if (allowNegativeInput) allowNegativeInput.value = '0';
+        if (amountFromInput) amountFromInput.value = '';
+        if (amountToInput) amountToInput.value = '';
+        if (amountFromInput) applyMoneySymbol(amountFromInput, originData.symbol);
+        if (amountToInput) applyMoneySymbol(amountToInput, '$');
+        if (commissionAmountInput) {
+          commissionAmountInput.value = '';
+          applyMoneySymbol(commissionAmountInput, originData.symbol);
+        }
+        if (dateInput) dateInput.value = formatDateInput(new Date());
+        setHint('Selecciona cuenta destino, fecha y monto para ver conversion sugerida.');
+
+        if (bankFieldsBlock) {
+          bankFieldsBlock.classList.toggle('hidden', originIsCashBox());
+        }
+        if (methodSelect) {
+          methodSelect.required = !originIsCashBox();
+          if (originIsCashBox()) methodSelect.value = '';
+        }
+        if (referenceInput) {
+          referenceInput.required = !originIsCashBox();
+          if (originIsCashBox()) referenceInput.value = '';
+        }
+
+        rebuildCommissionPayerOptions();
+        updateCommissionFieldState();
+        updateBalanceSummaries();
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        modal.classList.remove('is-leaving');
+
+        window.requestAnimationFrame(() => {
+          modal.classList.add('is-visible');
+        });
+
+        if (typeof window.initializeMaterializeDatepickers === 'function') {
+          window.initializeMaterializeDatepickers(modal);
+        }
+        if (window.MoneyInputMask?.init) {
+          window.MoneyInputMask.init(modal);
+        }
+      };
+
+      const closeModal = () => {
+        modal.classList.remove('is-visible');
+        modal.classList.add('is-leaving');
+
+        if (closingTimer) {
+          window.clearTimeout(closingTimer);
+        }
+
+        closingTimer = window.setTimeout(() => {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex', 'is-leaving');
+          closingTimer = null;
+        }, 220);
+      };
+
+      document.addEventListener('turbo:before-cache', closeModal);
+
+      document.addEventListener('click', (event) => {
+        const trigger = event.target.closest('[data-transfer-trigger="true"]');
+        if (trigger) {
+          const originAccount = accountsById.get(String(trigger.dataset.originId || ''));
+          openModal(originAccount || {
+            id: trigger.dataset.originId,
+            name: trigger.dataset.originName,
+            currency: trigger.dataset.originCurrency,
+            symbol: trigger.dataset.originSymbol,
+            balance: Number(trigger.dataset.originBalance || 0),
+            account_type: trigger.dataset.originAccountType,
           });
+          return;
+        }
 
-          businessSelect?.addEventListener('change', () => {
-            selectedBusinessId = businessSelect.value || null;
-            rebuildAccountsMapForScope();
-            rebuildTargetOptions();
-            rebuildCommissionPayerOptions();
-            updateSuggestedAmount();
-            syncSuggestedCommission(true);
+        const closeTrigger = event.target.closest('[data-transfer-close="true"]');
+        if (closeTrigger) {
+          closeModal();
+        }
+      });
+
+      scopeSelect?.addEventListener('change', () => {
+        currentTransferScope = scopeSelect.value || 'same_business';
+        if (currentTransferScope === 'other_business') {
+          if (businessSelect) businessSelect.hidden = false;
+          buildBusinessOptions();
+        } else {
+          if (businessSelect) {
+            businessSelect.hidden = true;
+            businessSelect.value = '';
+          }
+          selectedBusinessId = null;
+        }
+
+        rebuildAccountsMapForScope();
+        rebuildTargetOptions();
+        rebuildCommissionPayerOptions();
+        updateBalanceSummaries();
+      });
+
+      businessSelect?.addEventListener('change', () => {
+        selectedBusinessId = businessSelect.value || null;
+        rebuildAccountsMapForScope();
+        rebuildTargetOptions();
+        rebuildCommissionPayerOptions();
+        updateSuggestedAmount();
+        syncSuggestedCommission(true);
+      });
+
+      targetSelect?.addEventListener('change', () => {
+        const selected = targetSelect.options[targetSelect.selectedIndex];
+        if (amountToInput) applyMoneySymbol(amountToInput, selected?.dataset?.symbol || '$');
+        destinationEdited = false;
+        rebuildCommissionPayerOptions();
+        updateSuggestedAmount();
+        syncSuggestedCommission(true);
+      });
+
+      dateInput?.addEventListener('change', () => {
+        destinationEdited = false;
+        updateSuggestedAmount();
+        syncSuggestedCommission(true);
+      });
+
+      amountFromInput?.addEventListener('input', () => {
+        destinationEdited = false;
+        updateSuggestedAmount();
+        syncSuggestedCommission();
+      });
+
+      amountToInput?.addEventListener('input', () => {
+        destinationEdited = true;
+        updateBalanceSummaries();
+      });
+
+      methodSelect?.addEventListener('change', () => {
+        commissionEdited = false;
+        updateCommissionFieldState();
+      });
+
+      commissionAccountSelect?.addEventListener('change', () => {
+        commissionEdited = false;
+        syncSuggestedCommission(true);
+      });
+
+      commissionAmountInput?.addEventListener('input', () => {
+        commissionEdited = true;
+        updateBalanceSummaries();
+      });
+
+      referenceInput?.addEventListener('input', sanitizeReference);
+
+      form.addEventListener('submit', async (event) => {
+        if (allowNegativeInput) allowNegativeInput.value = '0';
+
+        const targetAccount = selectedTargetAccount();
+        const commissionAccount = selectedCommissionAccount();
+        const originAmount = parseDecimal(amountFromInput?.value, amountFromInput);
+        const destinationAmount = parseDecimal(amountToInput?.value, amountToInput);
+        const commissionAmount = (originIsCashBox() || !commissionApplies()) ? 0 : parseDecimal(commissionAmountInput?.value, commissionAmountInput);
+        const totalOriginDebit = originAmount + (commissionAccount && String(commissionAccount.id) === String(currentOrigin?.id) ? commissionAmount : 0);
+        const originRemaining = Number(currentOrigin?.balance || 0) - totalOriginDebit;
+
+        let blockingMessage = '';
+
+        if (!originIsCashBox() && commissionApplies() && !commissionAccount) {
+          blockingMessage = 'Selecciona cual cuenta pagara la comision antes de registrar la transferencia.';
+        } else if (!originIsCashBox() && commissionApplies() && commissionAccount) {
+          const commissionBaseAvailable = Number(commissionAccount.balance || 0);
+          const extraTargetCredit = String(commissionAccount.id) === String(targetAccount?.id) ? destinationAmount : 0;
+          if ((commissionBaseAvailable + extraTargetCredit - commissionAmount) < 0 && !originIsCashBox()) {
+            // Se confirma abajo con alerta de saldo negativo.
+          }
+        } else if (!originIsCashBox() && sanitizeReference().length !== 4) {
+          blockingMessage = 'La referencia debe tener exactamente 4 digitos.';
+        }
+
+        if (!blockingMessage) return;
+
+        event.preventDefault();
+
+        if (window.Swal?.fire) {
+          await window.Swal.fire({
+            icon: 'error',
+            title: 'Saldo insuficiente',
+            text: blockingMessage,
+            confirmButtonText: 'OK'
           });
+          return;
+        }
 
-          targetSelect?.addEventListener('change', () => {
-            const selected = targetSelect.options[targetSelect.selectedIndex];
-            if (amountToInput) applyMoneySymbol(amountToInput, selected?.dataset?.symbol || '$');
-            destinationEdited = false;
-            rebuildCommissionPayerOptions();
-            updateSuggestedAmount();
-            syncSuggestedCommission(true);
+        window.alert(blockingMessage);
+      });
+
+      form.addEventListener('submit', async (event) => {
+        if (event.defaultPrevented) return;
+        const targetAccount = selectedTargetAccount();
+        const commissionAccount = selectedCommissionAccount();
+        const originAmount = parseDecimal(amountFromInput?.value, amountFromInput);
+        const destinationAmount = parseDecimal(amountToInput?.value, amountToInput);
+        const commissionAmount = (originIsCashBox() || !commissionApplies()) ? 0 : parseDecimal(commissionAmountInput?.value, commissionAmountInput);
+
+        const warnings = [];
+
+        const totalOriginDebit = originAmount + (commissionAccount && String(commissionAccount.id) === String(currentOrigin?.id) ? commissionAmount : 0);
+        const originRemaining = Number(currentOrigin?.balance || 0) - totalOriginDebit;
+        if (originRemaining < 0) {
+          warnings.push(`- ${currentOrigin?.name}: saldo proyectado ${formatMoneyText(originRemaining, currentOrigin?.symbol)}`);
+        }
+
+        if (!originIsCashBox() && commissionApplies() && commissionAccount) {
+          const commissionBaseAvailable = Number(commissionAccount.balance || 0);
+          const extraTargetCredit = String(commissionAccount.id) === String(targetAccount?.id) ? destinationAmount : 0;
+          const remainingAfterCommission = commissionBaseAvailable + extraTargetCredit - commissionAmount;
+          if (remainingAfterCommission < 0 && String(commissionAccount.id) !== String(currentOrigin?.id)) {
+            warnings.push(`- ${commissionAccount.name}: saldo proyectado ${formatMoneyText(remainingAfterCommission, commissionAccount.symbol)}`);
+          }
+        }
+
+        if (!warnings.length) return;
+
+        event.preventDefault();
+
+        let confirmed = false;
+        const warningText = `Las siguientes cuentas quedarán con saldo negativo:\n${warnings.join('\n')}\n\n¿Deseas registrar de todas formas?`;
+
+        if (window.Swal?.fire) {
+          const result = await window.Swal.fire({
+            icon: 'warning',
+            title: 'Saldo negativo detectado',
+            text: warningText,
+            showCancelButton: true,
+            confirmButtonText: 'Sí, registrar',
+            cancelButtonText: 'Cancelar',
+            heightAuto: false,
           });
+          confirmed = !!result.isConfirmed;
+        } else {
+          confirmed = window.confirm(warningText);
+        }
 
-          dateInput?.addEventListener('change', () => {
-            destinationEdited = false;
-            updateSuggestedAmount();
-            syncSuggestedCommission(true);
-          });
+        if (!confirmed) return;
 
-          amountFromInput?.addEventListener('input', () => {
-            destinationEdited = false;
-            updateSuggestedAmount();
-            syncSuggestedCommission();
-          });
-
-          amountToInput?.addEventListener('input', () => {
-            destinationEdited = true;
-            updateBalanceSummaries();
-          });
-
-          methodSelect?.addEventListener('change', () => {
-            commissionEdited = false;
-            updateCommissionFieldState();
-          });
-
-          commissionAccountSelect?.addEventListener('change', () => {
-            commissionEdited = false;
-            syncSuggestedCommission(true);
-          });
-
-          commissionAmountInput?.addEventListener('input', () => {
-            commissionEdited = true;
-            updateBalanceSummaries();
-          });
-
-          referenceInput?.addEventListener('input', sanitizeReference);
-
-          form.addEventListener('submit', async (event) => {
-            if (allowNegativeInput) allowNegativeInput.value = '0';
-
-            const targetAccount = selectedTargetAccount();
-            const commissionAccount = selectedCommissionAccount();
-            const originAmount = parseDecimal(amountFromInput?.value, amountFromInput);
-            const destinationAmount = parseDecimal(amountToInput?.value, amountToInput);
-            const commissionAmount = (originIsCashBox() || !commissionApplies()) ? 0 : parseDecimal(commissionAmountInput?.value, commissionAmountInput);
-            const totalOriginDebit = originAmount + (commissionAccount && String(commissionAccount.id) === String(currentOrigin?.id) ? commissionAmount : 0);
-            const originRemaining = Number(currentOrigin?.balance || 0) - totalOriginDebit;
-
-            let blockingMessage = '';
-
-            if (!originIsCashBox() && commissionApplies() && !commissionAccount) {
-              blockingMessage = 'Selecciona cual cuenta pagara la comision antes de registrar la transferencia.';
-            } else if (!originIsCashBox() && commissionApplies() && commissionAccount) {
-              const commissionBaseAvailable = Number(commissionAccount.balance || 0);
-              const extraTargetCredit = String(commissionAccount.id) === String(targetAccount?.id) ? destinationAmount : 0;
-              if ((commissionBaseAvailable + extraTargetCredit - commissionAmount) < 0 && !originIsCashBox()) {
-                // Se confirma abajo con alerta de saldo negativo.
-              }
-            } else if (!originIsCashBox() && sanitizeReference().length !== 4) {
-              blockingMessage = 'La referencia debe tener exactamente 4 digitos.';
-            }
-
-            if (!blockingMessage) return;
-
-            event.preventDefault();
-
-            if (window.Swal?.fire) {
-              await window.Swal.fire({
-                icon: 'error',
-                title: 'Saldo insuficiente',
-                text: blockingMessage,
-                confirmButtonText: 'OK'
-              });
-              return;
-            }
-
-            window.alert(blockingMessage);
-          });
-
-          form.addEventListener('submit', async (event) => {
-            if (event.defaultPrevented) return;
-            const targetAccount = selectedTargetAccount();
-            const commissionAccount = selectedCommissionAccount();
-            const originAmount = parseDecimal(amountFromInput?.value, amountFromInput);
-            const destinationAmount = parseDecimal(amountToInput?.value, amountToInput);
-            const commissionAmount = (originIsCashBox() || !commissionApplies()) ? 0 : parseDecimal(commissionAmountInput?.value, commissionAmountInput);
-
-            const warnings = [];
-
-            const totalOriginDebit = originAmount + (commissionAccount && String(commissionAccount.id) === String(currentOrigin?.id) ? commissionAmount : 0);
-            const originRemaining = Number(currentOrigin?.balance || 0) - totalOriginDebit;
-            if (originRemaining < 0) {
-              warnings.push(`- ${currentOrigin?.name}: saldo proyectado ${formatMoneyText(originRemaining, currentOrigin?.symbol)}`);
-            }
-
-            if (!originIsCashBox() && commissionApplies() && commissionAccount) {
-              const commissionBaseAvailable = Number(commissionAccount.balance || 0);
-              const extraTargetCredit = String(commissionAccount.id) === String(targetAccount?.id) ? destinationAmount : 0;
-              const remainingAfterCommission = commissionBaseAvailable + extraTargetCredit - commissionAmount;
-              if (remainingAfterCommission < 0 && String(commissionAccount.id) !== String(currentOrigin?.id)) {
-                warnings.push(`- ${commissionAccount.name}: saldo proyectado ${formatMoneyText(remainingAfterCommission, commissionAccount.symbol)}`);
-              }
-            }
-
-            if (!warnings.length) return;
-
-            event.preventDefault();
-
-            let confirmed = false;
-            const warningText = `Las siguientes cuentas quedarán con saldo negativo:\n${warnings.join('\n')}\n\n¿Deseas registrar de todas formas?`;
-
-            if (window.Swal?.fire) {
-              const result = await window.Swal.fire({
-                icon: 'warning',
-                title: 'Saldo negativo detectado',
-                text: warningText,
-                showCancelButton: true,
-                confirmButtonText: 'Sí, registrar',
-                cancelButtonText: 'Cancelar',
-                heightAuto: false,
-              });
-              confirmed = !!result.isConfirmed;
-            } else {
-              confirmed = window.confirm(warningText);
-            }
-
-            if (!confirmed) return;
-
-            if (allowNegativeInput) allowNegativeInput.value = '1';
-            form.submit();
-          });
-        })();
-      </script>
+        if (allowNegativeInput) allowNegativeInput.value = '1';
+        form.submit();
+      });
+    })();
+  </script>

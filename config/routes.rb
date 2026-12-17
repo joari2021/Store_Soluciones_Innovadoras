@@ -35,6 +35,7 @@ Rails.application.routes.draw do
       delete "uso-interno/:id", action: :destroy_internal_usage, as: :destroy_internal_usage
       get :bottle_controls, path: "control-botellas"
       post :bottle_controls, action: :create_bottle_control, path: "control-botellas"
+      patch "control-botellas/:id", action: :update_bottle_control, as: :update_bottle_control
       get :unpack_packs, path: "destapar-pack"
       post :process_unpack, path: "destapar-pack"
       get :unpack_histories, path: "destapar-pack/historial"
