@@ -645,12 +645,23 @@
 
           event.preventDefault();
 
-          const nextQuery = targetUrl.searchParams.get("query_text") || "";
-          const nextLowStock = targetUrl.searchParams.get("low_stock") === "1" ? "1" : "0";
-          const nextBelowTarget = targetUrl.searchParams.get("below_target_margin") === "1" ? "1" : "0";
-          const nextCatalogHidden = targetUrl.searchParams.get("catalog_hidden") === "1" ? "1" : "0";
-          const nextPairedUnpackUnits = targetUrl.searchParams.get("paired_unpack_units") === "1" ? "1" : "0";
-          const nextGlobalSupplierId = targetUrl.searchParams.get("global_supplier_id") || "";
+          const isCategoryLink = link.dataset.productsCategoryLink === "true";
+          const nextQuery = isCategoryLink ? String(input?.value || "").trim() : (targetUrl.searchParams.get("query_text") || "");
+          const nextLowStock = isCategoryLink
+            ? (lowStockInput ? String(lowStockInput.value || "0") : "0")
+            : (targetUrl.searchParams.get("low_stock") === "1" ? "1" : "0");
+          const nextBelowTarget = isCategoryLink
+            ? (belowTargetMarginInput ? String(belowTargetMarginInput.value || "0") : "0")
+            : (targetUrl.searchParams.get("below_target_margin") === "1" ? "1" : "0");
+          const nextCatalogHidden = isCategoryLink
+            ? (catalogHiddenInput ? String(catalogHiddenInput.value || "0") : "0")
+            : (targetUrl.searchParams.get("catalog_hidden") === "1" ? "1" : "0");
+          const nextPairedUnpackUnits = isCategoryLink
+            ? (pairedUnpackUnitsInput ? String(pairedUnpackUnitsInput.value || "0") : "0")
+            : (targetUrl.searchParams.get("paired_unpack_units") === "1" ? "1" : "0");
+          const nextGlobalSupplierId = isCategoryLink
+            ? (globalSupplierInput ? String(globalSupplierInput.value || "").trim() : "")
+            : (targetUrl.searchParams.get("global_supplier_id") || "");
           const nextCategoryId = targetUrl.searchParams.get("category_id") || "";
 
           if (input) input.value = nextQuery;
