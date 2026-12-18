@@ -34,6 +34,25 @@ class InventariosController < ApplicationController
       .limit(150)
   end
 
+  def finalizada_detalle
+    @audit = current_business
+      .inventory_audits
+      .finished
+      .includes(:user, inventory_audit_items: :producto)
+      .find_by(id: params[:audit_id].to_i)
+
+    return redirect_to finalizadas_inventarios_path, alert: 'Auditoria finalizada no encontrada.' if @audit.blank?
+
+    @audit_items = @audit.inventory_audit_items
+      .includes(:producto)
+      .joins(:producto)
+      .order('productos.descripcion ASC')
+      .to_a
+    @faltantes_items = @audit_items.select(&:faltante?)
+    @sobrantes_items = @audit_items.select(&:sobrante?)
+    @exactos_count = @audit_items.count(&:exacto?)
+  end
+
   def catalog_products
     page = params[:page].to_i
     page = 1 if page < 1

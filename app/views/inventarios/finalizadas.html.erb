@@ -52,8 +52,14 @@
                 S: <%= sobrantes %>
               </span>
             </div>
-            <div class="text-right text-xs text-slate-500">
-              Exactos: <span class="font-semibold text-emerald-700"><%= exactos %></span>
+            <div class="text-right">
+              <p class="mb-1 text-xs text-slate-500">
+                Exactos: <span class="font-semibold text-emerald-700"><%= exactos %></span>
+              </p>
+              <%= link_to finalizada_detalle_inventarios_path(audit_id: audit.id), class: "inline-flex items-center gap-1 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-100" do %>
+                <i data-lucide="eye" class="h-3.5 w-3.5"></i>
+                Ver
+              <% end %>
             </div>
           </div>
         <% end %>

@@ -179,6 +179,7 @@ Rails.application.routes.draw do
   resources :inventarios, path: "inventario", only: %i[index] do
     collection do
       get :finalizadas
+      get "finalizadas/:audit_id", action: :finalizada_detalle, as: :finalizada_detalle
       get :catalog_products
       get :products_snapshot
       post :start_audit
