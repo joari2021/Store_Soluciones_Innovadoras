@@ -26,6 +26,7 @@ class ProductosRetirementControllerTest < ActionDispatch::IntegrationTest
   end
 
   test 'destroy retires product with historical references and zero stock' do
+    @pack_producto.update!(source_business_id: @business.id, source_product_id: 9999)
     login!(@admin_user, @admin_password)
 
     assert_no_difference('Producto.count') do

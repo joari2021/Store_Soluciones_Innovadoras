@@ -191,11 +191,10 @@ class Producto < ApplicationRecord
   end
 
   def can_be_retired_for_operations?
-    local_origin? && total_quantity.to_d <= 0
+    total_quantity.to_d <= 0
   end
 
   def retire_for_operations!(retired_at_time: Time.current)
-    raise ActiveRecord::RecordInvalid.new(self), 'Solo se pueden retirar productos locales.' unless local_origin?
     raise ActiveRecord::RecordInvalid.new(self), 'No se puede retirar un producto con existencias mayores a cero.' if total_quantity.to_d.positive?
 
     attrs = { retired_at: retired_at_time }
