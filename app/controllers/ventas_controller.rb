@@ -16,7 +16,7 @@ class VentasController < ApplicationController
     @productos = paginate_scope(products_scope, page: 1, items: POS_CATALOG_ITEMS_PER_PAGE)
     @products_next_page = next_page_for(total_count: @productos_total_count, page: 1, items: POS_CATALOG_ITEMS_PER_PAGE)
 
-    @product_categories = current_business.productos
+    @product_categories = ventas_products_scope
                                           .joins(:categoria)
                                           .group("categorias.nombre")
                                           .count
@@ -3213,11 +3213,13 @@ class VentasController < ApplicationController
   end
 
   def ventas_products_scope
-    current_business
+    scope = current_business
       .productos
       .with_attached_foto
       .includes(:categoria, :product_variations, :stock_lot_variations, :stock_lots)
       .order(:descripcion, :id)
+    scope = scope.where(retired_at: nil) if Producto.column_names.include?('retired_at')
+    scope
   end
 
   def filtered_ventas_products_scope(query:, category_name:)

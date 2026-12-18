@@ -27,8 +27,8 @@ class LossRecoveriesController < ApplicationController
       return render_stock_exchange_error('Debes seleccionar productos diferentes para realizar el intercambio.')
     end
 
-    source_producto = current_business.productos.find_by(id: source_id)
-    target_producto = current_business.productos.find_by(id: target_id)
+    source_producto = operational_loss_recovery_products_scope.find_by(id: source_id)
+    target_producto = operational_loss_recovery_products_scope.find_by(id: target_id)
 
     return render_stock_exchange_error('Producto origen no encontrado.') if source_producto.blank?
     return render_stock_exchange_error('Producto destino no encontrado.') if target_producto.blank?
@@ -226,7 +226,7 @@ class LossRecoveriesController < ApplicationController
       total = 0.to_d
 
       items.each do |it|
-        producto = current_business.productos.find_by(id: it['producto_id'])
+        producto = operational_loss_recovery_products_scope.find_by(id: it['producto_id'])
         raise ActiveRecord::RecordNotFound, 'Producto no encontrado' unless producto
 
         variation_id = it['product_variation_id']
@@ -313,7 +313,7 @@ class LossRecoveriesController < ApplicationController
   def replenishments
     @query_text = params[:query_text].to_s.strip
 
-    scope = current_business.productos
+    scope = operational_loss_recovery_products_scope
                           .includes(:categoria, :product_variations, :stock_lot_variations, foto_attachment: :blob)
                           .order(Arel.sql('LOWER(productos.descripcion) ASC, productos.id ASC'))
 
@@ -330,7 +330,7 @@ class LossRecoveriesController < ApplicationController
   end
 
   def create_replenishment
-    producto = current_business.productos.find_by(id: replenishment_params[:producto_id])
+    producto = operational_loss_recovery_products_scope.find_by(id: replenishment_params[:producto_id])
     return redirect_to replenishments_loss_recoveries_path, alert: 'Producto no encontrado.' if producto.blank?
 
     variation = producto.product_variations.find_by(id: replenishment_params[:product_variation_id])
@@ -613,7 +613,7 @@ class LossRecoveriesController < ApplicationController
   end
 
   def recovery_invoice_products_scope(query_text)
-    scope = current_business.productos.includes(:product_variations, :stock_lot_variations, foto_attachment: :blob)
+    scope = operational_loss_recovery_products_scope.includes(:product_variations, :stock_lot_variations, foto_attachment: :blob)
                           .order(Arel.sql('LOWER(productos.descripcion) ASC, productos.id ASC'))
 
     normalized_query = query_text.to_s.strip
@@ -693,5 +693,11 @@ class LossRecoveriesController < ApplicationController
   def restore_recovery_invoice_item_without_breakdown!(item:, invoice:)
     raise ActiveRecord::RecordInvalid.new(item),
           "No se puede eliminar la factura de recuperacion ##{invoice.id}: el item ##{item.id} no tiene desglose de lotes verificable."
+  end
+
+  def operational_loss_recovery_products_scope
+    scope = current_business.productos
+    scope = scope.where(retired_at: nil) if Producto.column_names.include?('retired_at')
+    scope
   end
 end

@@ -34,6 +34,12 @@ class Producto < ApplicationRecord
 
   has_many :purchase_invoice_items, class_name: 'PurchaseInvoiceItem', foreign_key: :producto_id, dependent: :nullify
 
+  scope :active_for_operations, lambda {
+    scope = all
+    scope = scope.where(retired_at: nil) if column_names.include?('retired_at')
+    scope
+  }
+
   validates :descripcion, presence: true
   validates :cant_presentation,
             numericality: { only_integer: true, greater_than: 0 }
@@ -167,6 +173,37 @@ class Producto < ApplicationRecord
 
   def consume_variation_stock_with_breakdown!(variation_id:, quantity_units:)
     consume_variation_stock_internal!(variation_id: variation_id, quantity_units: quantity_units, with_breakdown: true)
+  end
+
+  def local_origin?
+    source_business_id.blank? && source_product_id.blank?
+  end
+
+  def has_historical_references?
+    venta_items.exists? ||
+      purchase_invoice_items.exists? ||
+      inventory_audit_items.exists? ||
+      product_usages.exists? ||
+      service_product_expenses.exists? ||
+      bottle_stock_movements.exists? ||
+      pack_unwraps_as_pack.exists? ||
+      pack_unwraps_as_unit.exists?
+  end
+
+  def can_be_retired_for_operations?
+    local_origin? && total_quantity.to_d <= 0
+  end
+
+  def retire_for_operations!(retired_at_time: Time.current)
+    raise ActiveRecord::RecordInvalid.new(self), 'Solo se pueden retirar productos locales.' unless local_origin?
+    raise ActiveRecord::RecordInvalid.new(self), 'No se puede retirar un producto con existencias mayores a cero.' if total_quantity.to_d.positive?
+
+    attrs = { retired_at: retired_at_time }
+    attrs[:show_in_catalog] = false if self.class.column_names.include?('show_in_catalog')
+    attrs[:available] = false if self.class.column_names.include?('available')
+    attrs[:allow_unpack] = false if self.class.column_names.include?('allow_unpack')
+
+    update!(attrs)
   end
 
   private

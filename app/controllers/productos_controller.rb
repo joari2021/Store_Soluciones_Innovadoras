@@ -95,15 +95,15 @@ class ProductosController < ApplicationController
     @categorias = current_business.categorias.order(nombre: :asc)
     @selected_categoria = @categorias.find_by(id: params[:category_id]) if params[:category_id].present?
     @selected_categoria_id = @selected_categoria&.id
-    @product_counts_by_categoria_id = current_business.productos.group(:categoria_id).count
+    @product_counts_by_categoria_id = operational_productos_scope.group(:categoria_id).count
     @low_stock_total_count = calculate_low_stock_total_count
     @below_target_margin_total_count = calculate_below_target_margin_total_count
     @inventory_global_totals = calculate_inventory_global_totals
 
-    base_scope = current_business.productos
+    base_scope = operational_productos_scope
                    .order(Arel.sql('LOWER(productos.descripcion) ASC, productos.id ASC'))
 
-    @has_productos = current_business.productos.exists?
+    @has_productos = operational_productos_scope.exists?
     @filters_applied = @query_text.present? || @low_stock_filter || @below_target_margin_filter || @catalog_hidden_filter || @paired_unpack_units_filter || @selected_categoria_id.present? || @selected_global_supplier_id.present?
 
     filtered_scope = if @query_text.present?
@@ -648,31 +648,62 @@ class ProductosController < ApplicationController
   end
 
   def destroy
-    if @producto.destroy
+    retire_without_destroy = should_retire_product_without_destroy?
+
+    if retire_without_destroy || @producto.destroy
+      if retire_without_destroy
+        @producto.retire_for_operations!
+      end
+
+      notice_message = retire_without_destroy ? 'Producto retirado correctamente. Se conserva el historial sin afectar ventas ni facturas.' : 'Producto eliminado exitosamente.'
       respond_to do |format|
-        format.html { redirect_to productos_path, notice: 'Producto eliminado exitosamente.' }
+        format.html { redirect_to productos_path, notice: notice_message }
         format.json do
           render json: {
             success: true,
             product_id: @producto.id,
+            retired: retire_without_destroy,
             low_stock_total_count: calculate_low_stock_total_count,
             below_target_margin_total_count: calculate_below_target_margin_total_count,
           }, status: :ok
         end
       end
     else
-      respond_to do |format|
-        format.html { redirect_to productos_path, alert: 'No se pudo eliminar el producto.' }
-        format.json do
-          render json: { error: 'No se pudo eliminar el producto.' }, status: :unprocessable_entity
+      if @producto.can_be_retired_for_operations?
+        @producto.retire_for_operations!
+        return respond_to do |format|
+          format.html { redirect_to productos_path, notice: 'Producto retirado correctamente. Se conserva el historial sin afectar ventas ni facturas.' }
+          format.json do
+            render json: {
+              success: true,
+              product_id: @producto.id,
+              retired: true,
+              low_stock_total_count: calculate_low_stock_total_count,
+              below_target_margin_total_count: calculate_below_target_margin_total_count,
+            }, status: :ok
+          end
         end
       end
+
+      error_message = @producto.errors.full_messages.to_sentence.presence || 'No se pudo eliminar el producto.'
+      respond_to do |format|
+        format.html { redirect_to productos_path, alert: error_message }
+        format.json do
+          render json: { error: error_message }, status: :unprocessable_entity
+        end
+      end
+    end
+  rescue ActiveRecord::RecordInvalid => e
+    error_message = e.record&.errors&.full_messages&.to_sentence.presence || e.message
+    respond_to do |format|
+      format.html { redirect_to productos_path, alert: error_message }
+      format.json { render json: { error: error_message }, status: :unprocessable_entity }
     end
   end
 
   def unpack_packs
     @query_text = params[:query_text].to_s.strip
-    scope = current_business.productos
+    scope = operational_productos_scope
                             .includes(:product_variations, :stock_lot_variations, :stock_lots)
                             .where(presentation: Producto.presentations[:pack])
                             .where(allow_unpack: true)
@@ -1068,6 +1099,14 @@ class ProductosController < ApplicationController
   end
 
   private
+
+  def operational_productos_scope
+    current_business.productos.active_for_operations
+  end
+
+  def should_retire_product_without_destroy?
+    @producto.can_be_retired_for_operations? && @producto.has_historical_references?
+  end
 
   def require_search_access!
     return if current_user_admin?

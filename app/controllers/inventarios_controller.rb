@@ -255,6 +255,7 @@ class InventariosController < ApplicationController
       scope = current_business
         .productos
 
+      scope = scope.where(retired_at: nil) if Producto.column_names.include?('retired_at')
     scope = scope.where(available: true) if Producto.column_names.include?('available')
     scope = scope.where(show_in_catalog: true) if Producto.column_names.include?('show_in_catalog')
 
