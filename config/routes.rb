@@ -115,6 +115,8 @@ Rails.application.routes.draw do
     collection do
       patch :update_settings
       get :history
+      post :stock_exchange, action: :create_stock_exchange
+      get "intercambios/historial", action: :exchange_history, as: :exchange_history
       get :replenishments, path: "reposicion-productos"
       post :replenishments, action: :create_replenishment, path: "reposicion-productos"
       get :replenishment_history, path: "reposicion-productos/historial"

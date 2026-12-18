@@ -1,5 +1,6 @@
 class LossRecoveriesController < ApplicationController
   REPLENISHMENT_LOT_PREFIX = 'Lote de reposicion por sobrante [RECUPERACION]'.freeze
+  STOCK_EXCHANGE_LOT_PREFIX = 'Lote de intercambio de existencias [RECUPERACION]'.freeze
   RECOVERY_INVOICE_RESTORE_LOT_PREFIX = 'Lote de restauracion por eliminar factura [RECUPERACION]'.freeze
   RECOVERY_INVOICE_PRODUCTS_PER_PAGE = 40
 
@@ -11,6 +12,150 @@ class LossRecoveriesController < ApplicationController
   def index
     @recent_entries = current_business.loss_recovery_entries.includes(:venta, :account).order(occurred_at: :desc).limit(20)
     @summary = loss_recovery_summary
+    @exchange_products = exchange_products_scope.limit(700)
+  end
+
+  def create_stock_exchange
+    source_id = stock_exchange_params[:source_producto_id].to_i
+    target_id = stock_exchange_params[:target_producto_id].to_i
+
+    if source_id <= 0 || target_id <= 0
+      return render_stock_exchange_error('Debes seleccionar producto origen y producto destino.')
+    end
+
+    if source_id == target_id
+      return render_stock_exchange_error('Debes seleccionar productos diferentes para realizar el intercambio.')
+    end
+
+    source_producto = current_business.productos.find_by(id: source_id)
+    target_producto = current_business.productos.find_by(id: target_id)
+
+    return render_stock_exchange_error('Producto origen no encontrado.') if source_producto.blank?
+    return render_stock_exchange_error('Producto destino no encontrado.') if target_producto.blank?
+
+    source_variation = unique_variation_for_stock_exchange!(source_producto, role_name: 'origen')
+    target_variation = unique_variation_for_stock_exchange!(target_producto, role_name: 'destino')
+
+    source_quantity = source_producto.total_quantity.to_d.round(3)
+    target_quantity = target_producto.total_quantity.to_d.round(3)
+    occurred_on = parse_filter_date(stock_exchange_params[:occurred_on]) || Time.current.in_time_zone('America/Caracas').to_date
+    exchange_token = SecureRandom.hex(6).upcase
+
+    ActiveRecord::Base.transaction do
+      source_breakdown = source_quantity.positive? ? source_producto.consume_variation_stock_with_breakdown!(variation_id: source_variation.id, quantity_units: source_quantity) : []
+      target_breakdown = target_quantity.positive? ? target_producto.consume_variation_stock_with_breakdown!(variation_id: target_variation.id, quantity_units: target_quantity) : []
+
+      create_stock_exchange_lot!(
+        producto: target_producto,
+        variation: target_variation,
+        quantity: source_quantity,
+        unit_cost_usd: average_cost_for_stock_exchange(source_breakdown),
+        occurred_on: occurred_on,
+        description: build_stock_exchange_lot_description(
+          exchange_token: exchange_token,
+          source_producto: source_producto,
+          target_producto: target_producto,
+          quantity: source_quantity
+        )
+      )
+
+      create_stock_exchange_lot!(
+        producto: source_producto,
+        variation: source_variation,
+        quantity: target_quantity,
+        unit_cost_usd: average_cost_for_stock_exchange(target_breakdown),
+        occurred_on: occurred_on,
+        description: build_stock_exchange_lot_description(
+          exchange_token: exchange_token,
+          source_producto: target_producto,
+          target_producto: source_producto,
+          quantity: target_quantity
+        )
+      )
+    end
+
+    source_producto.reload
+    target_producto.reload
+
+    success_message = "Intercambio registrado: #{source_producto.descripcion} ↔ #{target_producto.descripcion}."
+    respond_to do |format|
+      format.html { redirect_to loss_recoveries_path, notice: success_message }
+      format.json do
+        render json: {
+          success: true,
+          message: success_message,
+          exchange_token: exchange_token,
+          source_product_id: source_producto.id,
+          target_product_id: target_producto.id,
+          source_total_after: source_producto.total_quantity.to_d.to_s('F'),
+          target_total_after: target_producto.total_quantity.to_d.to_s('F'),
+        }, status: :ok
+      end
+    end
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotFound => e
+    render_stock_exchange_error(e.message)
+  end
+
+  def exchange_history
+    @from = parse_filter_date(params[:from])
+    @to = parse_filter_date(params[:to])
+
+    scope = stock_exchange_lots_scope.order(purchased_at: :desc, created_at: :desc)
+
+    if @from.present?
+      scope = scope.where("stock_lots.purchased_at >= ?", @from.in_time_zone.beginning_of_day)
+    end
+
+    if @to.present?
+      scope = scope.where("stock_lots.purchased_at <= ?", @to.in_time_zone.end_of_day)
+    end
+
+    lots = scope.limit(1200).to_a
+    product_ids = []
+    user_ids = []
+    grouped = Hash.new { |hash, key| hash[key] = [] }
+
+    lots.each do |lot|
+      metadata = stock_exchange_metadata_for(lot.description.to_s)
+      next if metadata.blank?
+
+      product_ids << metadata[:source_producto_id] if metadata[:source_producto_id].positive?
+      product_ids << metadata[:target_producto_id] if metadata[:target_producto_id].positive?
+      user_ids << metadata[:user_id] if metadata[:user_id].positive?
+      grouped[metadata[:exchange_token]] << {
+        lot: lot,
+        metadata: metadata,
+      }
+    end
+
+    products_map = current_business.productos.where(id: product_ids.uniq).index_by(&:id)
+    users_map = User.where(id: user_ids.uniq).index_by(&:id)
+
+    @exchange_history_rows = grouped.map do |token, rows|
+      first_row = rows.first
+      row_from_source = rows.find do |row|
+        row[:metadata][:source_producto_id] == first_row[:metadata][:source_producto_id] &&
+          row[:metadata][:target_producto_id] == first_row[:metadata][:target_producto_id]
+      end
+      row_from_target = rows.find do |row|
+        row[:metadata][:source_producto_id] == first_row[:metadata][:target_producto_id] &&
+          row[:metadata][:target_producto_id] == first_row[:metadata][:source_producto_id]
+      end
+
+      source_id = first_row[:metadata][:source_producto_id]
+      target_id = first_row[:metadata][:target_producto_id]
+      user_id = first_row[:metadata][:user_id]
+
+      {
+        token: token,
+        occurred_at: rows.map { |row| row[:lot].purchased_at || row[:lot].created_at }.compact.min,
+        source_product_name: products_map[source_id]&.display_name_with_presentation || "Producto ##{source_id}",
+        target_product_name: products_map[target_id]&.display_name_with_presentation || "Producto ##{target_id}",
+        source_to_target_quantity: row_from_source&.dig(:metadata, :quantity).to_d,
+        target_to_source_quantity: row_from_target&.dig(:metadata, :quantity).to_d,
+        created_by_name: users_map[user_id]&.display_name.presence || users_map[user_id]&.full_name.presence || "Usuario ##{user_id}",
+      }
+    end.sort_by { |row| row[:occurred_at] || Time.at(0) }.reverse
   end
 
   def history
@@ -366,6 +511,10 @@ class LossRecoveriesController < ApplicationController
     params.permit(:producto_id, :product_variation_id, :quantity, :occurred_on)
   end
 
+  def stock_exchange_params
+    params.permit(:source_producto_id, :target_producto_id, :occurred_on)
+  end
+
   def build_replenishment_lot_description
     actor_name = Current.user&.display_name.to_s.strip
     actor_name = Current.user&.full_name.to_s.strip if actor_name.blank?
@@ -373,6 +522,103 @@ class LossRecoveriesController < ApplicationController
     actor_name = Current.user&.email.to_s.strip if actor_name.blank?
     actor_suffix = actor_name.present? ? " - #{actor_name}" : ''
     "#{REPLENISHMENT_LOT_PREFIX}#{actor_suffix}"
+  end
+
+  def exchange_products_scope
+    current_business
+      .productos
+      .includes(:product_variations, :stock_lot_variations)
+      .order(Arel.sql('LOWER(productos.descripcion) ASC, productos.id ASC'))
+  end
+
+  def unique_variation_for_stock_exchange!(producto, role_name:)
+    variations = producto.product_variations.order(:id).to_a
+    return variations.first if variations.size == 1
+
+    raise ActiveRecord::RecordInvalid.new(producto),
+          "El producto #{role_name} (#{producto.descripcion}) debe tener una sola variacion para intercambiar existencias."
+  end
+
+  def build_stock_exchange_lot_description(exchange_token:, source_producto:, target_producto:, quantity:)
+    actor_id = Current.user&.id.to_i
+    actor_name = Current.user&.display_name.presence || Current.user&.full_name.presence || Current.user&.username.presence || Current.user&.email.presence || "Usuario #{actor_id}"
+    normalized_quantity = quantity.to_d.round(3).to_s('F')
+    "#{STOCK_EXCHANGE_LOT_PREFIX} [EX:#{exchange_token}] [FROM:#{source_producto.id}] [TO:#{target_producto.id}] [QTY:#{normalized_quantity}] [USER:#{actor_id}] - #{actor_name}"
+  end
+
+  def create_stock_exchange_lot!(producto:, variation:, quantity:, unit_cost_usd:, occurred_on:, description:)
+    return if quantity.to_d <= 0
+
+    StockLot.transaction do
+      lot = producto.stock_lots.create!(
+        factura_item_id: nil,
+        unit_cost_usd: unit_cost_usd.to_d.round(4),
+        quantity_in: quantity.to_d,
+        quantity_remaining: quantity.to_d,
+        purchased_at: occurred_on.in_time_zone('America/Caracas').end_of_day,
+        supplier_name: 'Intercambio de existencias',
+        description: description
+      )
+
+      lot.stock_lot_variations.create!(
+        product_variation_id: variation.id,
+        variation_description: variation.description.to_s,
+        quantity_in: quantity.to_d,
+        quantity_remaining: quantity.to_d
+      )
+      lot.sync_quantity_remaining_from_variations!
+    end
+  end
+
+  def average_cost_for_stock_exchange(breakdown)
+    rows = Array(breakdown)
+    return 0.to_d if rows.empty?
+
+    total_quantity = rows.sum { |row| parse_decimal(row[:quantity] || row['quantity']).to_d }
+    return 0.to_d if total_quantity <= 0
+
+    total_cost = rows.sum do |row|
+      quantity = parse_decimal(row[:quantity] || row['quantity']).to_d
+      unit_cost = parse_decimal(row[:unit_cost_usd] || row['unit_cost_usd']).to_d
+      quantity * unit_cost
+    end
+
+    (total_cost / total_quantity).round(4)
+  end
+
+  def stock_exchange_lots_scope
+    StockLot
+      .joins(:producto)
+      .includes(:producto)
+      .where(productos: { business_id: current_business.id })
+      .where("stock_lots.description LIKE ?", "#{STOCK_EXCHANGE_LOT_PREFIX}%")
+  end
+
+  def stock_exchange_metadata_for(description)
+    return nil if description.blank?
+
+    exchange_token = description[/\[EX:([^\]]+)\]/, 1].to_s.strip
+    source_id = description[/\[FROM:(\d+)\]/, 1].to_i
+    target_id = description[/\[TO:(\d+)\]/, 1].to_i
+    quantity = parse_decimal(description[/\[QTY:([^\]]+)\]/, 1]).to_d
+    user_id = description[/\[USER:(\d+)\]/, 1].to_i
+
+    return nil if exchange_token.blank? || source_id <= 0 || target_id <= 0
+
+    {
+      exchange_token: exchange_token,
+      source_producto_id: source_id,
+      target_producto_id: target_id,
+      quantity: quantity,
+      user_id: user_id,
+    }
+  end
+
+  def render_stock_exchange_error(message)
+    respond_to do |format|
+      format.html { redirect_to loss_recoveries_path, alert: message }
+      format.json { render json: { success: false, error: message }, status: :unprocessable_entity }
+    end
   end
 
   def history_redirect_params

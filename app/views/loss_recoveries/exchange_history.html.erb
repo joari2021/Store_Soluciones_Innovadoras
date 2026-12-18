@@ -1,0 +1,64 @@
+<div class="space-y-6">
+  <div class="rounded-3xl border border-cyan-100 bg-gradient-to-r from-cyan-50 via-white to-sky-50 p-5 shadow-sm md:p-6">
+    <div class="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-widest text-slate-400">Recuperacion de perdidas</p>
+        <h1 class="text-2xl font-extrabold tracking-tight text-slate-800 md:text-3xl">Historial de intercambios</h1>
+        <p class="mt-1 text-sm text-slate-500">Registro de intercambios de existencias entre productos.</p>
+      </div>
+      <%= link_to loss_recoveries_path, class: "inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" do %>
+        Volver
+      <% end %>
+    </div>
+
+    <%= form_with url: exchange_history_loss_recoveries_path, method: :get, local: true, class: "mt-4 grid gap-3 md:grid-cols-3 md:items-end" do %>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Desde</label>
+        <%= text_field_tag :from, (@from&.strftime('%d-%m-%Y')), placeholder: "dd-mm-aaaa", class: "js-materialize-datepicker materialize-datepicker-input mt-1 block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700" %>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Hasta</label>
+        <%= text_field_tag :to, (@to&.strftime('%d-%m-%Y')), placeholder: "dd-mm-aaaa", class: "js-materialize-datepicker materialize-datepicker-input mt-1 block w-full rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700" %>
+      </div>
+      <div class="flex gap-2">
+        <%= submit_tag "Filtrar", class: "inline-flex items-center justify-center rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800" %>
+        <%= link_to "Limpiar", exchange_history_loss_recoveries_path, class: "inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50" %>
+      </div>
+    <% end %>
+  </div>
+
+  <div class="rounded-2xl border border-slate-200 bg-white p-0 shadow-sm overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-sm text-slate-700">
+        <thead>
+          <tr class="border-b border-slate-200 bg-slate-50/80 text-xs uppercase tracking-wide text-slate-500">
+            <th class="px-4 py-3 text-left">Fecha</th>
+            <th class="px-4 py-3 text-left">Origen</th>
+            <th class="px-4 py-3 text-left">Destino</th>
+            <th class="px-4 py-3 text-right">Origen → Destino</th>
+            <th class="px-4 py-3 text-right">Destino → Origen</th>
+            <th class="px-4 py-3 text-left">Registrado por</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if @exchange_history_rows.any? %>
+            <% @exchange_history_rows.each do |row| %>
+              <tr class="border-b border-slate-100">
+                <td class="px-4 py-3"><%= row[:occurred_at]&.in_time_zone('America/Caracas')&.strftime('%d/%m/%Y %H:%M') || '--' %></td>
+                <td class="px-4 py-3 font-semibold text-slate-800"><%= row[:source_product_name] %></td>
+                <td class="px-4 py-3 font-semibold text-slate-800"><%= row[:target_product_name] %></td>
+                <td class="px-4 py-3 text-right"><%= number_with_precision(row[:source_to_target_quantity].to_d, precision: 3, strip_insignificant_zeros: true) %></td>
+                <td class="px-4 py-3 text-right"><%= number_with_precision(row[:target_to_source_quantity].to_d, precision: 3, strip_insignificant_zeros: true) %></td>
+                <td class="px-4 py-3"><%= row[:created_by_name] %></td>
+              </tr>
+            <% end %>
+          <% else %>
+            <tr>
+              <td colspan="6" class="px-4 py-8 text-center text-slate-400">Aun no hay intercambios registrados.</td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
