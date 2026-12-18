@@ -103,10 +103,11 @@ class ProductosController < ApplicationController
     @paired_unpack_units_filter = ActiveModel::Type::Boolean.new.cast(params[:paired_unpack_units])
     @global_supplier_options = global_supplier_filter_options
     @selected_global_supplier_id = parse_global_supplier_filter_id(params[:global_supplier_id])
-    @categorias = current_business.categorias.order(nombre: :asc)
+    @product_counts_by_categoria_id = local_operational_productos_scope.group(:categoria_id).count
+    category_ids_with_local_products = @product_counts_by_categoria_id.keys.compact
+    @categorias = current_business.categorias.where(id: category_ids_with_local_products).order(nombre: :asc)
     @selected_categoria = @categorias.find_by(id: params[:category_id]) if params[:category_id].present?
     @selected_categoria_id = @selected_categoria&.id
-    @product_counts_by_categoria_id = operational_productos_scope.group(:categoria_id).count
     @low_stock_total_count = calculate_low_stock_total_count
     @below_target_margin_total_count = calculate_below_target_margin_total_count
     @inventory_global_totals = calculate_inventory_global_totals
@@ -1115,6 +1116,10 @@ class ProductosController < ApplicationController
     current_business.productos.active_for_operations
   end
 
+  def local_operational_productos_scope
+    operational_productos_scope.where(global_product_id: nil)
+  end
+
   def should_retire_product_without_destroy?
     @producto.can_be_retired_for_operations? && @producto.has_historical_references?
   end
@@ -2002,10 +2007,11 @@ class ProductosController < ApplicationController
     @below_target_margin_filter = ActiveModel::Type::Boolean.new.cast(params[:below_target_margin])
     @global_supplier_options = global_supplier_filter_options
     @selected_global_supplier_id = parse_global_supplier_filter_id(params[:global_supplier_id])
-    @categorias = current_business.categorias.order(nombre: :asc)
+    @product_counts_by_categoria_id = local_operational_productos_scope.group(:categoria_id).count
+    category_ids_with_local_products = @product_counts_by_categoria_id.keys.compact
+    @categorias = current_business.categorias.where(id: category_ids_with_local_products).order(nombre: :asc)
     @selected_categoria = @categorias.find_by(id: params[:category_id]) if params[:category_id].present?
     @selected_categoria_id = @selected_categoria&.id
-    @product_counts_by_categoria_id = current_business.productos.group(:categoria_id).count
 
     @has_productos = current_business.productos.exists?
     @filters_applied = @query_text.present? || @low_stock_filter || @below_target_margin_filter || @selected_categoria_id.present? || @selected_global_supplier_id.present?
