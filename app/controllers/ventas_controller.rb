@@ -17,6 +17,7 @@ class VentasController < ApplicationController
     @products_next_page = next_page_for(total_count: @productos_total_count, page: 1, items: POS_CATALOG_ITEMS_PER_PAGE)
 
     @product_categories = ventas_products_scope
+                                          .except(:includes, :order)
                                           .joins(:categoria)
                                           .group("categorias.nombre")
                                           .count
