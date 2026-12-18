@@ -19,7 +19,7 @@ class ProductosController < ApplicationController
     @query_text = params[:query_text].to_s.strip
     @selected_global_category = normalize_import_global_category(params[:global_category])
     @selected_global_product_ids = Array(params[:selected_global_product_ids]).map(&:to_i).select(&:positive?).uniq
-    @imported_global_product_ids = current_business.productos.where.not(global_product_id: nil).pluck(:global_product_id)
+    @imported_global_product_ids = imported_global_product_ids_for_operations
 
     base_scope = GlobalProduct
                  .includes(:source_business, image_attachment: :blob)
@@ -57,10 +57,18 @@ class ProductosController < ApplicationController
     end
 
     imported_count = 0
+    reactivated_count = 0
 
     ActiveRecord::Base.transaction do
       GlobalProduct.where(id: selected_ids).find_each do |global_product|
-        next if current_business.productos.exists?(global_product_id: global_product.id)
+        existing_product = current_business.productos.find_by(global_product_id: global_product.id)
+        if existing_product.present?
+          if product_retired_for_operations?(existing_product)
+            reactivate_global_product!(existing_product)
+            reactivated_count += 1
+          end
+          next
+        end
 
         producto = current_business.productos.new(build_local_product_payload_from_global(global_product))
         producto.save!
@@ -72,8 +80,11 @@ class ProductosController < ApplicationController
       end
     end
 
-    if imported_count.positive?
-      message = imported_count == 1 ? 'Producto importado desde catalogo global.' : "Se importaron #{imported_count} productos desde catalogo global."
+    if imported_count.positive? || reactivated_count.positive?
+      message_parts = []
+      message_parts << (imported_count == 1 ? '1 producto importado desde catalogo global' : "#{imported_count} productos importados desde catalogo global") if imported_count.positive?
+      message_parts << (reactivated_count == 1 ? '1 producto reactivado automaticamente' : "#{reactivated_count} productos reactivados automaticamente") if reactivated_count.positive?
+      message = "#{message_parts.join(' y ')}."
       redirect_to productos_path, notice: message
     else
       redirect_to import_from_global_productos_path,
@@ -1559,6 +1570,23 @@ class ProductosController < ApplicationController
     return 'uncategorized' if value == 'uncategorized'
 
     value
+  end
+
+  def imported_global_product_ids_for_operations
+    scope = current_business.productos.where.not(global_product_id: nil)
+    scope = scope.where(retired_at: nil) if Producto.column_names.include?('retired_at')
+    scope.pluck(:global_product_id)
+  end
+
+  def product_retired_for_operations?(producto)
+    Producto.column_names.include?('retired_at') && producto.retired_at.present?
+  end
+
+  def reactivate_global_product!(producto)
+    attrs = { retired_at: nil }
+    attrs[:show_in_catalog] = true if Producto.column_names.include?('show_in_catalog')
+    attrs[:available] = true if Producto.column_names.include?('available')
+    producto.update!(attrs)
   end
 
   def import_global_category_options_for(scope:)

@@ -38,6 +38,41 @@ class ProductosRetirementControllerTest < ActionDispatch::IntegrationTest
     assert_equal false, @pack_producto.show_in_catalog
   end
 
+  test 'create_from_global reactivates retired imported product automatically' do
+    global_product = GlobalProduct.create!(
+      name: "Global #{SecureRandom.hex(3)}",
+      presentation: :unidad,
+      cant_presentation: 1,
+      metadata: {
+        'category_name' => @category.nombre,
+        'fixed_margin_percentage' => '20',
+        'sale_price_usd' => '2.5'
+      }
+    )
+
+    retired_imported = @business.productos.create!(
+      categoria: @category,
+      descripcion: global_product.name,
+      presentation: :unidad,
+      cant_presentation: 1,
+      general_safety_stock: 0,
+      show_in_catalog: false,
+      global_product_id: global_product.id
+    )
+    retired_imported.update!(retired_at: Time.current)
+
+    login!(@admin_user, @admin_password)
+
+    assert_no_difference('Producto.count') do
+      post create_from_global_productos_path, params: { global_product_ids: [global_product.id] }
+    end
+
+    assert_redirected_to productos_path
+    retired_imported.reload
+    assert_nil retired_imported.retired_at
+    assert_equal true, retired_imported.show_in_catalog
+  end
+
   private
 
   def create_producto!(descripcion:, presentation:, cant_presentation:)
