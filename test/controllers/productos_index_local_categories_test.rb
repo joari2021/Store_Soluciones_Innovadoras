@@ -10,6 +10,7 @@ class ProductosIndexLocalCategoriesTest < ActionDispatch::IntegrationTest
     @admin_user, @admin_password = create_admin_user!(business: @business, prefix: 'prodcat')
     @local_category = @business.categorias.create!(nombre: "Locales #{SecureRandom.hex(2)}")
     @imported_only_category = @business.categorias.create!(nombre: "Solo importados #{SecureRandom.hex(2)}")
+    @empty_category = @business.categorias.create!(nombre: "Sin productos #{SecureRandom.hex(2)}")
 
     @business.productos.create!(
       categoria: @local_category,
@@ -42,14 +43,15 @@ class ProductosIndexLocalCategoriesTest < ActionDispatch::IntegrationTest
     )
   end
 
-  test 'index category chips show only categories with local products' do
+  test 'index category chips show categories with products and hide empty categories' do
     login!(@admin_user, @admin_password)
 
     get productos_path
 
     assert_response :success
     assert_select "a[data-products-category-chip='true']", text: /#{Regexp.escape(@local_category.nombre)}/
-    assert_select "a[data-products-category-chip='true']", text: /#{Regexp.escape(@imported_only_category.nombre)}/, count: 0
+    assert_select "a[data-products-category-chip='true']", text: /#{Regexp.escape(@imported_only_category.nombre)}/
+    assert_select "a[data-products-category-chip='true']", text: /#{Regexp.escape(@empty_category.nombre)}/, count: 0
   end
 
   private
