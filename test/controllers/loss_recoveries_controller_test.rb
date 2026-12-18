@@ -26,6 +26,7 @@ class LossRecoveriesControllerTest < ActionDispatch::IntegrationTest
     post stock_exchange_loss_recoveries_path, params: {
       source_producto_id: @source_producto.id,
       target_producto_id: @target_producto.id,
+      quantity: '3',
       occurred_on: Time.current.in_time_zone('America/Caracas').to_date.strftime('%d-%m-%Y')
     }, as: :json
 
@@ -36,14 +37,14 @@ class LossRecoveriesControllerTest < ActionDispatch::IntegrationTest
     @source_producto.reload
     @target_producto.reload
 
-    assert_equal BigDecimal('4'), @source_producto.total_quantity.to_d
-    assert_equal BigDecimal('10'), @target_producto.total_quantity.to_d
+    assert_equal BigDecimal('7'), @source_producto.total_quantity.to_d
+    assert_equal BigDecimal('7'), @target_producto.total_quantity.to_d
 
     exchange_lots = StockLot
                     .joins(:producto)
                     .where(productos: { business_id: @business.id })
                     .where("stock_lots.description LIKE ?", "Lote de intercambio de existencias [RECUPERACION]%")
-    assert_equal 2, exchange_lots.count
+    assert_equal 1, exchange_lots.count
   end
 
   test 'exchange_history lists saved exchanges' do
@@ -52,6 +53,7 @@ class LossRecoveriesControllerTest < ActionDispatch::IntegrationTest
     post stock_exchange_loss_recoveries_path, params: {
       source_producto_id: @source_producto.id,
       target_producto_id: @target_producto.id,
+      quantity: '3',
       occurred_on: Time.current.in_time_zone('America/Caracas').to_date.strftime('%d-%m-%Y')
     }, as: :json
 
@@ -61,6 +63,7 @@ class LossRecoveriesControllerTest < ActionDispatch::IntegrationTest
     assert_select 'h1', text: /Historial de intercambios/
     assert_select 'td', text: /#{Regexp.escape(@source_producto.display_name_with_presentation)}/
     assert_select 'td', text: /#{Regexp.escape(@target_producto.display_name_with_presentation)}/
+    assert_select 'td', text: '3'
   end
 
   private

@@ -36,40 +36,31 @@ class LossRecoveriesController < ApplicationController
     source_variation = unique_variation_for_stock_exchange!(source_producto, role_name: 'origen')
     target_variation = unique_variation_for_stock_exchange!(target_producto, role_name: 'destino')
 
-    source_quantity = source_producto.total_quantity.to_d.round(3)
-    target_quantity = target_producto.total_quantity.to_d.round(3)
+    quantity = parse_decimal(stock_exchange_params[:quantity]).to_d.round(3)
+    return render_stock_exchange_error('La cantidad debe ser mayor a cero.') unless quantity.positive?
+
+    source_available = source_producto.total_quantity.to_d.round(3)
+    if source_available < quantity
+      return render_stock_exchange_error('La cantidad supera la existencia disponible del producto origen.')
+    end
+
     occurred_on = parse_filter_date(stock_exchange_params[:occurred_on]) || Time.current.in_time_zone('America/Caracas').to_date
     exchange_token = SecureRandom.hex(6).upcase
 
     ActiveRecord::Base.transaction do
-      source_breakdown = source_quantity.positive? ? source_producto.consume_variation_stock_with_breakdown!(variation_id: source_variation.id, quantity_units: source_quantity) : []
-      target_breakdown = target_quantity.positive? ? target_producto.consume_variation_stock_with_breakdown!(variation_id: target_variation.id, quantity_units: target_quantity) : []
+      source_breakdown = source_producto.consume_variation_stock_with_breakdown!(variation_id: source_variation.id, quantity_units: quantity)
 
       create_stock_exchange_lot!(
         producto: target_producto,
         variation: target_variation,
-        quantity: source_quantity,
+        quantity: quantity,
         unit_cost_usd: average_cost_for_stock_exchange(source_breakdown),
         occurred_on: occurred_on,
         description: build_stock_exchange_lot_description(
           exchange_token: exchange_token,
           source_producto: source_producto,
           target_producto: target_producto,
-          quantity: source_quantity
-        )
-      )
-
-      create_stock_exchange_lot!(
-        producto: source_producto,
-        variation: source_variation,
-        quantity: target_quantity,
-        unit_cost_usd: average_cost_for_stock_exchange(target_breakdown),
-        occurred_on: occurred_on,
-        description: build_stock_exchange_lot_description(
-          exchange_token: exchange_token,
-          source_producto: target_producto,
-          target_producto: source_producto,
-          quantity: target_quantity
+          quantity: quantity
         )
       )
     end
@@ -85,6 +76,7 @@ class LossRecoveriesController < ApplicationController
           success: true,
           message: success_message,
           exchange_token: exchange_token,
+          quantity: quantity.to_s('F'),
           source_product_id: source_producto.id,
           target_product_id: target_producto.id,
           source_total_after: source_producto.total_quantity.to_d.to_s('F'),
@@ -137,10 +129,6 @@ class LossRecoveriesController < ApplicationController
         row[:metadata][:source_producto_id] == first_row[:metadata][:source_producto_id] &&
           row[:metadata][:target_producto_id] == first_row[:metadata][:target_producto_id]
       end
-      row_from_target = rows.find do |row|
-        row[:metadata][:source_producto_id] == first_row[:metadata][:target_producto_id] &&
-          row[:metadata][:target_producto_id] == first_row[:metadata][:source_producto_id]
-      end
 
       source_id = first_row[:metadata][:source_producto_id]
       target_id = first_row[:metadata][:target_producto_id]
@@ -151,8 +139,7 @@ class LossRecoveriesController < ApplicationController
         occurred_at: rows.map { |row| row[:lot].purchased_at || row[:lot].created_at }.compact.min,
         source_product_name: products_map[source_id]&.display_name_with_presentation || "Producto ##{source_id}",
         target_product_name: products_map[target_id]&.display_name_with_presentation || "Producto ##{target_id}",
-        source_to_target_quantity: row_from_source&.dig(:metadata, :quantity).to_d,
-        target_to_source_quantity: row_from_target&.dig(:metadata, :quantity).to_d,
+        transferred_quantity: row_from_source&.dig(:metadata, :quantity).to_d,
         created_by_name: users_map[user_id]&.display_name.presence || users_map[user_id]&.full_name.presence || "Usuario ##{user_id}",
       }
     end.sort_by { |row| row[:occurred_at] || Time.at(0) }.reverse
@@ -512,7 +499,7 @@ class LossRecoveriesController < ApplicationController
   end
 
   def stock_exchange_params
-    params.permit(:source_producto_id, :target_producto_id, :occurred_on)
+    params.permit(:source_producto_id, :target_producto_id, :quantity, :occurred_on)
   end
 
   def build_replenishment_lot_description

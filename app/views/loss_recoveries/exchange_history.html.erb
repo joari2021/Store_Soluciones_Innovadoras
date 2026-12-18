@@ -35,8 +35,7 @@
             <th class="px-4 py-3 text-left">Fecha</th>
             <th class="px-4 py-3 text-left">Origen</th>
             <th class="px-4 py-3 text-left">Destino</th>
-            <th class="px-4 py-3 text-right">Origen → Destino</th>
-            <th class="px-4 py-3 text-right">Destino → Origen</th>
+            <th class="px-4 py-3 text-right">Cantidad transferida</th>
             <th class="px-4 py-3 text-left">Registrado por</th>
           </tr>
         </thead>
@@ -47,14 +46,13 @@
                 <td class="px-4 py-3"><%= row[:occurred_at]&.in_time_zone('America/Caracas')&.strftime('%d/%m/%Y %H:%M') || '--' %></td>
                 <td class="px-4 py-3 font-semibold text-slate-800"><%= row[:source_product_name] %></td>
                 <td class="px-4 py-3 font-semibold text-slate-800"><%= row[:target_product_name] %></td>
-                <td class="px-4 py-3 text-right"><%= number_with_precision(row[:source_to_target_quantity].to_d, precision: 3, strip_insignificant_zeros: true) %></td>
-                <td class="px-4 py-3 text-right"><%= number_with_precision(row[:target_to_source_quantity].to_d, precision: 3, strip_insignificant_zeros: true) %></td>
+                <td class="px-4 py-3 text-right"><%= number_with_precision(row[:transferred_quantity].to_d, precision: 3, strip_insignificant_zeros: true) %></td>
                 <td class="px-4 py-3"><%= row[:created_by_name] %></td>
               </tr>
             <% end %>
           <% else %>
             <tr>
-              <td colspan="6" class="px-4 py-8 text-center text-slate-400">Aun no hay intercambios registrados.</td>
+              <td colspan="5" class="px-4 py-8 text-center text-slate-400">Aun no hay intercambios registrados.</td>
             </tr>
           <% end %>
         </tbody>

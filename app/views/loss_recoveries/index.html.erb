@@ -85,6 +85,17 @@
           </datalist>
 
           <div>
+            <label class="block text-sm font-medium text-slate-700">Cantidad a intercambiar</label>
+            <input type="text"
+                   name="quantity"
+                   inputmode="decimal"
+                   autocomplete="off"
+                   placeholder="0,00"
+                   class="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm text-slate-700 shadow-sm focus:border-emerald-500 focus:ring-emerald-500"
+                   required>
+          </div>
+
+          <div>
             <label class="block text-sm font-medium text-slate-700">Fecha de registro</label>
             <input type="text"
                    name="occurred_on"
@@ -95,7 +106,7 @@
           </div>
 
           <p class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-            El intercambio mueve la existencia total entre ambos productos (origen ↔ destino). Cada producto debe tener una sola variacion.
+            Se descuenta esta cantidad del producto origen y se suma la misma cantidad al producto destino. Cada producto debe tener una sola variacion.
           </p>
 
           <div class="flex justify-end gap-2 pt-1">
