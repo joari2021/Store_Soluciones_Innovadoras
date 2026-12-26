@@ -7,7 +7,8 @@ class CambioEfectivo < ApplicationRecord
   PAYMENT_GROUPS = {
     'bank' => 'Pago movil/Transferencia',
     'pos_biopago' => 'Biopago/Punto de venta',
-    'cash' => 'Efectivo'
+    'cash' => 'Efectivo',
+    'cashea_advance' => 'Avance Cashea'
   }.freeze
 
   DELIVERY_OPTIONS = {

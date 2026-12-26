@@ -413,6 +413,10 @@
                   <i data-lucide="repeat" class="h-4 w-4"></i>
                   Pasarela de cambios
                 </button>
+                <button id="ventas-cashea-advance-button" type="button" class="inline-flex items-center gap-2 rounded-full border border-cyan-200 bg-cyan-50 px-4 py-2 text-sm font-semibold text-cyan-700 shadow-sm transition-colors hover:bg-cyan-100">
+                  <i data-lucide="wallet" class="h-4 w-4"></i>
+                  Avance Cashea
+                </button>
               <% end %>
               <div class="flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 p-1.5 shadow-inner shadow-slate-100">
                 <button type="button" data-ventas-tab="products" class="ventas-tab rounded-full border border-sky-600 bg-sky-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-sky-200">Productos</button>
@@ -4018,6 +4022,585 @@
           const exchangeData = result.value;
           if (!exchangeData) return;
           openCashExchangePaymentModal(exchangeData);
+        });
+      };
+
+      const calculateOutgoingCommission = (amount, account) => {
+        const numericAmount = Number(amount) || 0;
+        if (!(numericAmount > 0) || !account) return 0;
+
+        const percent = Number(account.send_commission_percent || 0);
+        const minimum = Number(account.send_commission_min || 0);
+        const rounding = String(account.send_commission_rounding || 'superior').toLowerCase();
+        const raw = numericAmount * (percent / 100);
+        const cents = rounding === 'inferior'
+          ? Math.floor(raw * 100)
+          : Math.round(raw * 100);
+        const rounded = roundTo(cents / 100, 2);
+        return roundTo(Math.max(rounded, minimum), 2);
+      };
+
+      const normalizeCasheaDueDateForAdvance = (rawValue) => {
+        const normalized = String(rawValue || '').trim();
+        if (!normalized) return null;
+
+        const isoMatch = normalized.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (isoMatch) return normalized;
+
+        const displayMatch = normalized.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+        if (!displayMatch) return null;
+
+        const day = Number(displayMatch[1]);
+        const month = Number(displayMatch[2]);
+        const year = Number(displayMatch[3]);
+        const parsedDate = new Date(year, month - 1, day);
+        if (
+          parsedDate.getFullYear() !== year
+          || parsedDate.getMonth() !== month - 1
+          || parsedDate.getDate() !== day
+        ) return null;
+
+        return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      };
+
+      const askCasheaLineForAdvance = async ({ casheaAccount, totalUsd }) => {
+        const supportsCotidiana = ['cotidiana', 'both'].includes(String(casheaAccount?.cashea_line_mode || '').toLowerCase());
+        const supportsPrincipal = ['principal', 'both'].includes(String(casheaAccount?.cashea_line_mode || '').toLowerCase());
+        const minCotidiana = Math.max(Number(casheaAccount?.cashea_min_purchase_usd || 0), 0);
+        const minPrincipal = Math.max(Number(casheaAccount?.cashea_principal_min_purchase_usd || 0), 0);
+        const lineOptions = [];
+        if (supportsCotidiana && totalUsd >= minCotidiana) lineOptions.push({ key: 'cotidiana', label: 'Linea cotidiana', min: minCotidiana });
+        if (supportsPrincipal && totalUsd >= minPrincipal) lineOptions.push({ key: 'principal', label: 'Linea principal', min: minPrincipal });
+        if (lineOptions.length === 0) {
+          await window.Swal.fire({
+            icon: 'warning',
+            title: 'Linea Cashea no disponible',
+            text: 'El total del avance no cumple los minimos configurados para Cashea.',
+            heightAuto: false,
+          });
+          return null;
+        }
+
+        const html = lineOptions.length > 1
+          ? `
+            <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Selecciona linea Cashea</label>
+            <select id="cashea-advance-line-selector" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700">
+              ${lineOptions.map((option) => `<option value="${option.key}">${option.label}</option>`).join('')}
+            </select>
+          `
+          : `<p class="text-sm font-semibold text-slate-700">Linea seleccionada: ${lineOptions[0].label}</p>
+             <input type="hidden" id="cashea-advance-line-selector" value="${lineOptions[0].key}" />`;
+
+        const response = await window.Swal.fire({
+          title: 'Linea Cashea',
+          html: `<div class="space-y-3 text-left">${html}</div>`,
+          showCancelButton: true,
+          confirmButtonText: 'Continuar',
+          cancelButtonText: 'Cancelar',
+          heightAuto: false,
+          preConfirm: () => {
+            const selector = document.getElementById('cashea-advance-line-selector');
+            const selectedLine = String(selector?.value || '').trim();
+            const row = lineOptions.find((entry) => entry.key === selectedLine);
+            if (!row) {
+              window.Swal.showValidationMessage('Debes seleccionar una linea Cashea valida.');
+              return null;
+            }
+            return { selectedLine: row.key, lineMinPurchase: row.min };
+          },
+        });
+
+        return response.isConfirmed ? response.value : null;
+      };
+
+      const askCasheaInitialAndInstallmentsForAdvance = async ({ selectedLine, totalUsd, casheaAccount }) => {
+        const installmentsCount = selectedLine === 'principal'
+          ? 3
+          : (() => {
+            const rawCount = Number(casheaAccount?.cashea_cotidiana_installments || 1);
+            return Number.isFinite(rawCount) && rawCount > 0 ? Math.round(rawCount) : 1;
+          })();
+
+        const now = new Date();
+        const formatDateLabel = (date) => `${String(date.getDate()).padStart(2, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${date.getFullYear()}`;
+        const addDays = (baseDate, days) => {
+          const date = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+          date.setDate(date.getDate() + days);
+          return date;
+        };
+
+        const installmentsRowsHtml = Array.from({ length: installmentsCount }).map((_, index) => {
+          const suggestedDueDateLabel = formatDateLabel(addDays(now, 14 * (index + 1)));
+          return `
+            <div class="grid gap-2 rounded-xl border border-slate-200 bg-slate-50/70 p-2 sm:grid-cols-2" data-cashea-advance-installment-row="${index + 1}">
+              <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Cuota ${index + 1} monto (USD)</label>
+                <input type="text" inputmode="decimal" autocomplete="off" data-money-mask="true" data-money-symbol="$" data-cashea-advance-installment-amount="${index + 1}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700" placeholder="$ 0,00" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Vencimiento cuota ${index + 1}</label>
+                <input type="text" autocomplete="off" data-cashea-advance-installment-due="${index + 1}" class="js-materialize-datepicker materialize-datepicker-input w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700" placeholder="dd-mm-aaaa" value="${suggestedDueDateLabel}" />
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        const response = await window.Swal.fire({
+          title: 'Inicial y cuotas Cashea',
+          html: `
+            <div class="space-y-3 text-left">
+              <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+                <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500">Monto inicial (USD)</label>
+                <input id="cashea-advance-initial-usd" type="text" inputmode="decimal" autocomplete="off" data-money-mask="true" data-money-symbol="$" class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700" placeholder="$ 0,00" />
+                <p id="cashea-advance-financed-usd" class="mt-1 text-xs font-semibold text-slate-500">Saldo financiado estimado: $ ${formatNumber(totalUsd, 2)}</p>
+              </div>
+              <div class="space-y-2">
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Configurar cuotas (${installmentsCount})</p>
+                ${installmentsRowsHtml}
+              </div>
+            </div>
+          `,
+          showCancelButton: true,
+          confirmButtonText: 'Continuar al cobro',
+          cancelButtonText: 'Cancelar',
+          focusConfirm: false,
+          heightAuto: false,
+          didOpen: () => {
+            const dialog = window.Swal.getHtmlContainer();
+            if (!dialog) return;
+            initMoneyMasks(dialog);
+            if (typeof window.initializeMaterializeDatepickers === 'function') window.initializeMaterializeDatepickers(dialog);
+
+            const usdInput = dialog.querySelector('#cashea-advance-initial-usd');
+            const financedLabel = dialog.querySelector('#cashea-advance-financed-usd');
+            const installmentAmountInputs = Array.from(dialog.querySelectorAll('[data-cashea-advance-installment-amount]'));
+            const updateSuggestions = () => {
+              const initialUsd = roundTo(parseMoneyInput(usdInput), 2);
+              const financedUsd = roundTo(Math.max(totalUsd - initialUsd, 0), 2);
+              if (financedLabel) financedLabel.textContent = `Saldo financiado estimado: $ ${formatNumber(financedUsd, 2)}`;
+              const count = installmentAmountInputs.length;
+              if (count <= 0) return;
+              const baseAmount = roundTo(financedUsd / count, 2);
+              let running = 0;
+              installmentAmountInputs.forEach((input, index) => {
+                const amount = index === count - 1 ? roundTo(financedUsd - running, 2) : baseAmount;
+                running = roundTo(running + amount, 2);
+                setMoneyInputValue(input, amount, '$');
+              });
+            };
+            usdInput?.addEventListener('input', updateSuggestions);
+            usdInput?.addEventListener('blur', updateSuggestions);
+            updateSuggestions();
+          },
+          preConfirm: () => {
+            const dialog = window.Swal.getHtmlContainer();
+            const initialInput = dialog?.querySelector('#cashea-advance-initial-usd');
+            const initialUsd = roundTo(parseMoneyInput(initialInput), 2);
+            if (initialUsd < 0) {
+              window.Swal.showValidationMessage('El inicial no puede ser negativo.');
+              return null;
+            }
+            if (initialUsd > totalUsd) {
+              window.Swal.showValidationMessage(`El inicial no puede superar el total del avance ($ ${formatNumber(totalUsd, 2)}).`);
+              return null;
+            }
+
+            const financedUsd = roundTo(Math.max(totalUsd - initialUsd, 0), 2);
+            const rows = Array.from(dialog.querySelectorAll('[data-cashea-advance-installment-row]'));
+            const installments = [];
+            let installmentsTotal = 0;
+            for (const row of rows) {
+              const amountInput = row.querySelector('[data-cashea-advance-installment-amount]');
+              const dueInput = row.querySelector('[data-cashea-advance-installment-due]');
+              const amountUsd = roundTo(parseMoneyInput(amountInput), 2);
+              const dueOn = normalizeCasheaDueDateForAdvance(dueInput?.value);
+
+              if (financedUsd > 0 && amountUsd <= 0) {
+                window.Swal.showValidationMessage('Cada cuota debe tener un monto mayor a 0.');
+                return null;
+              }
+              if (financedUsd > 0 && !dueOn) {
+                window.Swal.showValidationMessage('Cada cuota debe tener una fecha valida.');
+                return null;
+              }
+              if (financedUsd > 0) {
+                installments.push({ amount_usd: amountUsd, due_on: dueOn });
+                installmentsTotal = roundTo(installmentsTotal + amountUsd, 2);
+              }
+            }
+
+            if (financedUsd > 0 && Math.abs(installmentsTotal - financedUsd) > 0.01) {
+              window.Swal.showValidationMessage(`La suma de cuotas ($ ${formatNumber(installmentsTotal, 2)}) debe igualar el saldo financiado ($ ${formatNumber(financedUsd, 2)}).`);
+              return null;
+            }
+
+            return { initial_usd: initialUsd, installments };
+          },
+        });
+
+        return response.isConfirmed ? response.value : null;
+      };
+
+      const submitCasheaAdvance = async ({ advanceData, casheaConfig, paymentPayload }) => {
+        const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+        if (!csrfToken) {
+          if (window.Swal) {
+            window.Swal.fire({ icon: 'error', title: 'Token CSRF no disponible', text: 'Recarga la pagina e intenta de nuevo.', heightAuto: false });
+          }
+          return false;
+        }
+
+        if (window.Swal) {
+          window.Swal.fire({
+            title: 'Procesando avance Cashea',
+            text: 'Registrando operacion, espera...',
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            didOpen: () => window.Swal.showLoading(),
+            heightAuto: false,
+          });
+        }
+
+        try {
+          const response = await fetch('/cambios-efectivo/cashea_advance', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRF-Token': csrfToken,
+            },
+            body: JSON.stringify({
+              cambio_efectivo: {
+                monto_entrega_bs: advanceData.monto_entrega_bs,
+                comision_percent: advanceData.comision_percent,
+                monto_cobro_bs: advanceData.monto_cobro_bs,
+                payout: {
+                  account_id: advanceData.payout_account_id,
+                  amount: advanceData.payout_amount_bs,
+                  payment_date: advanceData.payout_date,
+                  reference: advanceData.payout_reference,
+                  include_commission: advanceData.include_payout_commission,
+                },
+                cashea: casheaConfig,
+                payments: paymentPayload?.payments || [],
+              },
+            }),
+          });
+
+          let data = {};
+          try { data = await response.json(); } catch (_error) { data = {}; }
+          if (!response.ok) throw new Error(data.error || 'No se pudo registrar el avance Cashea.');
+
+          if (window.Swal) {
+            window.Swal.fire({
+              icon: 'success',
+              title: 'Avance Cashea registrado',
+              text: data.message || 'Operacion registrada correctamente.',
+              heightAuto: false,
+            });
+          }
+          return true;
+        } catch (error) {
+          if (window.Swal) {
+            window.Swal.fire({
+              icon: 'error',
+              title: 'Error al registrar',
+              text: error.message,
+              heightAuto: false,
+            });
+          }
+          return false;
+        }
+      };
+
+      const openCasheaAdvanceModal = async () => {
+        if (!window.Swal) return;
+
+        const casheaAccount = accounts.find((account) => String(account.account_type || '').toLowerCase() === 'cashea');
+        if (!casheaAccount) {
+          window.Swal.fire({
+            icon: 'warning',
+            title: 'Cuenta Cashea no disponible',
+            text: 'Debes tener una cuenta Cashea activa para procesar avances.',
+            heightAuto: false,
+          });
+          return;
+        }
+
+        const payoutAccounts = accounts.filter((account) => {
+          const type = String(account.account_type || '').toLowerCase();
+          const currency = String(account.currency || '').toUpperCase();
+          return currency === 'VES' && (type === 'cash_box' || type === 'bank_account');
+        });
+
+        if (payoutAccounts.length === 0) {
+          window.Swal.fire({
+            icon: 'warning',
+            title: 'Sin cuentas de salida',
+            text: 'Debes tener cuentas de caja o bancarias en Bs para la entrega del avance.',
+            heightAuto: false,
+          });
+          return;
+        }
+
+        const modalHtml = `
+          <div class="space-y-4 text-left">
+            <div class="rounded-2xl border border-cyan-200 bg-cyan-50/70 p-3 text-sm text-cyan-800">
+              Define el avance Cashea. El monto total a cobrar debe ser mayor a $ 15.
+            </div>
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Calculo del avance</p>
+              <div class="mt-3 grid gap-3 md:grid-cols-3">
+                <div>
+                  <label class="text-xs font-semibold uppercase tracking-wide text-slate-500">Monto a entregar (Bs)</label>
+                  <input type="text" inputmode="decimal" autocomplete="off" data-cashea-advance-amount class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700" data-money-mask="true" data-money-symbol="Bs" />
+                </div>
+                <div>
+                  <label class="text-xs font-semibold uppercase tracking-wide text-slate-500">% Comision</label>
+                  <input type="text" inputmode="decimal" autocomplete="off" data-cashea-advance-percent class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700" placeholder="0,00" />
+                </div>
+                <div>
+                  <label class="text-xs font-semibold uppercase tracking-wide text-slate-500">Total a cobrar (Bs)</label>
+                  <input type="text" inputmode="decimal" autocomplete="off" data-cashea-advance-total class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700" data-money-mask="true" data-money-symbol="Bs" readonly />
+                  <p data-cashea-advance-total-usd class="mt-1 text-xs font-semibold text-slate-500">$ 0,00</p>
+                </div>
+              </div>
+            </div>
+            <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Pago de salida (dinero que entrega el negocio)</p>
+              <div class="mt-3 grid gap-3 md:grid-cols-2">
+                <div>
+                  <label class="text-xs font-semibold uppercase tracking-wide text-slate-500">Cuenta de salida</label>
+                  <select data-cashea-advance-payout-account class="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700">
+                    ${payoutAccounts.map((account) => `<option value="${account.id}">${escapeHtml(account.display_name || account.name)}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="text-xs font-semibold uppercase tracking-wide text-slate-500">Monto salida (Bs)</label>
+                  <input type="text" inputmode="decimal" autocomplete="off" data-cashea-advance-payout-amount class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700" data-money-mask="true" data-money-symbol="Bs" />
+                </div>
+                <div>
+                  <label class="text-xs font-semibold uppercase tracking-wide text-slate-500">Fecha de salida</label>
+                  <input type="text" autocomplete="off" data-cashea-advance-payout-date class="js-materialize-datepicker materialize-datepicker-input mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700" placeholder="dd-mm-aaaa" />
+                </div>
+                <div data-cashea-advance-reference-wrap class="hidden">
+                  <label class="text-xs font-semibold uppercase tracking-wide text-slate-500">Referencia (4 digitos)</label>
+                  <input type="text" inputmode="numeric" maxlength="4" minlength="4" pattern="[0-9]{4}" autocomplete="off" data-cashea-advance-payout-reference class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700" placeholder="0000" />
+                </div>
+              </div>
+              <label data-cashea-advance-commission-wrap class="mt-3 hidden inline-flex items-center gap-2 text-xs font-semibold text-slate-600">
+                <input type="checkbox" data-cashea-advance-include-commission class="rounded border-slate-300 text-sky-600 focus:ring-sky-500">
+                Incluir comision de salida segun configuracion de la cuenta
+              </label>
+              <p data-cashea-advance-commission-preview class="mt-2 hidden text-xs font-semibold text-amber-700"></p>
+            </div>
+          </div>
+        `;
+
+        const modalResult = await window.Swal.fire({
+          title: 'Avance Cashea',
+          html: modalHtml,
+          confirmButtonText: 'Continuar',
+          cancelButtonText: 'Cancelar',
+          showCancelButton: true,
+          allowOutsideClick: false,
+          allowEscapeKey: false,
+          focusConfirm: false,
+          buttonsStyling: false,
+          customClass: {
+            popup: 'ventas-payment-modal',
+            title: 'ventas-payment-modal-title',
+            actions: 'ventas-payment-modal-actions',
+            confirmButton: 'ventas-payment-modal-confirm cursor-pointer',
+            cancelButton: 'ventas-payment-modal-cancel cursor-pointer',
+          },
+          didOpen: () => {
+            const dialog = window.Swal.getHtmlContainer();
+            if (!dialog) return;
+            initMoneyMasks(dialog);
+            if (typeof window.initializeMaterializeDatepickers === 'function') window.initializeMaterializeDatepickers(dialog);
+
+            const amountInput = dialog.querySelector('[data-cashea-advance-amount]');
+            const percentInput = dialog.querySelector('[data-cashea-advance-percent]');
+            const totalInput = dialog.querySelector('[data-cashea-advance-total]');
+            const totalUsdLabel = dialog.querySelector('[data-cashea-advance-total-usd]');
+            const payoutAmountInput = dialog.querySelector('[data-cashea-advance-payout-amount]');
+            const payoutAccountSelect = dialog.querySelector('[data-cashea-advance-payout-account]');
+            const referenceWrap = dialog.querySelector('[data-cashea-advance-reference-wrap]');
+            const commissionWrap = dialog.querySelector('[data-cashea-advance-commission-wrap]');
+            const commissionCheckbox = dialog.querySelector('[data-cashea-advance-include-commission]');
+            const commissionPreview = dialog.querySelector('[data-cashea-advance-commission-preview]');
+
+            const selectedPayoutAccount = () => payoutAccounts.find((account) => String(account.id) === String(payoutAccountSelect?.value || ''));
+            const isBankPayout = () => String(selectedPayoutAccount()?.account_type || '').toLowerCase() === 'bank_account';
+
+            const recalcTotal = () => {
+              const amount = roundTo(parseMoneyInput(amountInput), 2);
+              const percent = roundTo(parseMoneyInput(percentInput), 2);
+              const total = roundTo(amount + ((amount * percent) / 100), 2);
+              setMoneyInputValue(totalInput, total, 'Bs');
+              if (totalUsdLabel) {
+                const totalUsd = bcvRate > 0 ? roundTo(total / bcvRate, 2) : 0;
+                totalUsdLabel.textContent = `$ ${formatNumber(totalUsd, 2)}`;
+              }
+              if (payoutAmountInput && parseMoneyInput(payoutAmountInput) <= 0) {
+                setMoneyInputValue(payoutAmountInput, amount, 'Bs');
+              }
+            };
+
+            const togglePayoutFields = () => {
+              const bankPayout = isBankPayout();
+              referenceWrap?.classList.toggle('hidden', !bankPayout);
+              commissionWrap?.classList.toggle('hidden', !bankPayout);
+              if (!bankPayout && commissionCheckbox) commissionCheckbox.checked = false;
+              const payoutAccount = selectedPayoutAccount();
+              const payoutAmount = roundTo(parseMoneyInput(payoutAmountInput), 2);
+              const commissionAmount = bankPayout && commissionCheckbox?.checked
+                ? calculateOutgoingCommission(payoutAmount, payoutAccount)
+                : 0;
+              if (commissionPreview) {
+                if (bankPayout && commissionCheckbox?.checked) {
+                  commissionPreview.classList.remove('hidden');
+                  commissionPreview.textContent = `Comision estimada de salida: ${formatMoney(commissionAmount, 'Bs')}`;
+                } else {
+                  commissionPreview.classList.add('hidden');
+                  commissionPreview.textContent = '';
+                }
+              }
+            };
+
+            amountInput?.addEventListener('input', recalcTotal);
+            percentInput?.addEventListener('input', recalcTotal);
+            payoutAccountSelect?.addEventListener('change', togglePayoutFields);
+            payoutAmountInput?.addEventListener('input', togglePayoutFields);
+            commissionCheckbox?.addEventListener('change', togglePayoutFields);
+
+            recalcTotal();
+            togglePayoutFields();
+          },
+          preConfirm: () => {
+            const dialog = window.Swal.getHtmlContainer();
+            if (!dialog) return null;
+
+            const amountInput = dialog.querySelector('[data-cashea-advance-amount]');
+            const percentInput = dialog.querySelector('[data-cashea-advance-percent]');
+            const totalInput = dialog.querySelector('[data-cashea-advance-total]');
+            const payoutAccountSelect = dialog.querySelector('[data-cashea-advance-payout-account]');
+            const payoutAmountInput = dialog.querySelector('[data-cashea-advance-payout-amount]');
+            const payoutDateInput = dialog.querySelector('[data-cashea-advance-payout-date]');
+            const payoutReferenceInput = dialog.querySelector('[data-cashea-advance-payout-reference]');
+            const includeCommissionInput = dialog.querySelector('[data-cashea-advance-include-commission]');
+
+            const amountBs = roundTo(parseMoneyInput(amountInput), 2);
+            const commissionPercent = roundTo(parseMoneyInput(percentInput), 2);
+            const totalBs = roundTo(parseMoneyInput(totalInput), 2);
+            const totalUsd = bcvRate > 0 ? roundTo(totalBs / bcvRate, 2) : 0;
+            const payoutAmountBs = roundTo(parseMoneyInput(payoutAmountInput), 2);
+            const payoutDate = String(payoutDateInput?.value || '').trim();
+            const payoutAccountId = String(payoutAccountSelect?.value || '').trim();
+            const payoutAccount = payoutAccounts.find((account) => String(account.id) === payoutAccountId);
+            const isBank = String(payoutAccount?.account_type || '').toLowerCase() === 'bank_account';
+            const payoutReference = String(payoutReferenceInput?.value || '').trim();
+            const includePayoutCommission = Boolean(includeCommissionInput?.checked) && isBank;
+
+            if (!(amountBs > 0)) {
+              window.Swal.showValidationMessage('Debes indicar el monto a entregar.');
+              return null;
+            }
+            if (commissionPercent < 0) {
+              window.Swal.showValidationMessage('El porcentaje de comision no puede ser negativo.');
+              return null;
+            }
+            if (!(totalBs > 0)) {
+              window.Swal.showValidationMessage('Debes indicar un monto total a cobrar valido.');
+              return null;
+            }
+            if (!(totalUsd > 15)) {
+              window.Swal.showValidationMessage('El total a cobrar debe superar $15 para continuar.');
+              return null;
+            }
+            if (!payoutAccount) {
+              window.Swal.showValidationMessage('Debes seleccionar la cuenta de salida.');
+              return null;
+            }
+            if (!(payoutAmountBs > 0) || Math.abs(payoutAmountBs - amountBs) > 0.01) {
+              window.Swal.showValidationMessage('El monto de salida debe ser igual al monto a entregar.');
+              return null;
+            }
+            if (!payoutDate) {
+              window.Swal.showValidationMessage('Debes indicar la fecha del pago de salida.');
+              return null;
+            }
+            if (isBank && !/^\d{4}$/.test(payoutReference)) {
+              window.Swal.showValidationMessage('Debes indicar una referencia bancaria de 4 digitos.');
+              return null;
+            }
+
+            return {
+              monto_entrega_bs: amountBs,
+              comision_percent: commissionPercent,
+              monto_cobro_bs: totalBs,
+              monto_cobro_usd: totalUsd,
+              payout_account_id: Number(payoutAccount.id),
+              payout_amount_bs: payoutAmountBs,
+              payout_date: payoutDate,
+              payout_reference: payoutReference,
+              include_payout_commission: includePayoutCommission,
+            };
+          },
+          heightAuto: false,
+        });
+
+        if (!modalResult.isConfirmed || !modalResult.value) return;
+        const advanceData = modalResult.value;
+
+        const selectedLineData = await askCasheaLineForAdvance({
+          casheaAccount,
+          totalUsd: Number(advanceData.monto_cobro_usd || 0),
+        });
+        if (!selectedLineData) return;
+
+        const initialConfig = await askCasheaInitialAndInstallmentsForAdvance({
+          selectedLine: selectedLineData.selectedLine,
+          totalUsd: Number(advanceData.monto_cobro_usd || 0),
+          casheaAccount,
+        });
+        if (!initialConfig) return;
+
+        const casheaConfig = {
+          account_id: casheaAccount.id,
+          selected_line: selectedLineData.selectedLine,
+          initial_usd: initialConfig.initial_usd,
+          installments: initialConfig.installments || [],
+        };
+
+        const incomingAccounts = accounts.filter((account) => {
+          const currency = String(account.currency || '').toUpperCase();
+          return currency === 'VES' && String(account.account_type || '').toLowerCase() !== 'cashea';
+        });
+        const orderedIncomingAccounts = orderAccountsForPaymentModal(incomingAccounts);
+
+        openPaymentModalWithConfig({
+          totals: {
+            totalBase: advanceData.monto_cobro_bs,
+            subtotalBase: advanceData.monto_cobro_bs,
+            exentoBase: 0,
+            vatBase: 0,
+          },
+          vatLabel: 'Avance Cashea',
+          allowCredit: false,
+          allowChange: false,
+          baseCurrencyOverride: 'ves',
+          accountsList: orderedIncomingAccounts,
+          onSubmit: async (paymentPayload) => {
+            const success = await submitCasheaAdvance({
+              advanceData,
+              casheaConfig,
+              paymentPayload,
+            });
+            if (!success) {
+              openCasheaAdvanceModal();
+            }
+          },
         });
       };
 
@@ -8182,6 +8765,16 @@
           const allowed = await ensureCashExchangeAllowed();
           if (!allowed) return;
           openCashExchangeModal();
+        });
+      }
+
+      const casheaAdvanceButton = document.getElementById('ventas-cashea-advance-button');
+      if (casheaAdvanceButton && !casheaAdvanceButton.dataset.boundCasheaAdvance) {
+        casheaAdvanceButton.dataset.boundCasheaAdvance = 'true';
+        casheaAdvanceButton.addEventListener('click', async () => {
+          const allowed = await ensureCashExchangeAllowed();
+          if (!allowed) return;
+          openCasheaAdvanceModal();
         });
       }
 

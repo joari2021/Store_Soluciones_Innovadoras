@@ -195,6 +195,7 @@ Rails.application.routes.draw do
   resources :cambio_efectivos, path: "cambios-efectivo", only: %i[create destroy] do
     collection do
       post :validate
+      post :cashea_advance
     end
   end
   resources :cash_shifts, path: "cierres-turno", only: %i[index create show destroy] do

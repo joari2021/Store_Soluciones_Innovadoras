@@ -1,7 +1,7 @@
 class CambioEfectivosController < ApplicationController
   before_action :require_business
   before_action -> { require_module_access!(:ventas) }
-  before_action :ensure_can_manage_cash_exchange!, only: %i[create validate]
+  before_action :ensure_can_manage_cash_exchange!, only: %i[create validate cashea_advance]
   before_action :set_cambio_efectivo, only: %i[destroy]
   before_action :authorize_destroy!, only: %i[destroy]
 
@@ -324,6 +324,275 @@ class CambioEfectivosController < ApplicationController
     render json: { success: true }
   end
 
+  def cashea_advance
+    payload = cashea_advance_params
+    open_cash_shift = current_business.cash_shifts.open.first
+    if open_cash_shift.blank?
+      return render json: { error: "Debes abrir un turno antes de registrar el avance Cashea." },
+                    status: :unprocessable_entity
+    end
+
+    cashea_payload = payload[:cashea] || {}
+    payout_payload = payload[:payout] || {}
+    payments_payload = Array(payload[:payments])
+
+    monto_entrega_bs = parse_decimal(payload[:monto_entrega_bs], default: 0).round(2)
+    comision_percent = parse_decimal(payload[:comision_percent], default: 0).round(2)
+    monto_cobro_bs = parse_decimal(payload[:monto_cobro_bs], default: 0).round(2)
+
+    if monto_entrega_bs <= 0
+      return render json: { error: "Debes indicar el monto a entregar." }, status: :unprocessable_entity
+    end
+
+    if comision_percent.negative?
+      return render json: { error: "El porcentaje de comision no puede ser negativo." }, status: :unprocessable_entity
+    end
+
+    expected_cobro_bs = (monto_entrega_bs + ((monto_entrega_bs * comision_percent) / 100)).round(2)
+    if (monto_cobro_bs - expected_cobro_bs).abs > 0.01
+      return render json: { error: "El monto a cobrar no coincide con el monto + comision configurada." }, status: :unprocessable_entity
+    end
+
+    bcv_rate = TasaCambio.latest_value("Dolar BCV").to_d
+    if bcv_rate <= 0
+      return render json: { error: "No hay una tasa BCV valida para convertir el total del avance." }, status: :unprocessable_entity
+    end
+
+    monto_cobro_usd = (monto_cobro_bs.to_d / bcv_rate).round(2)
+    if monto_cobro_usd <= 15.to_d
+      return render json: { error: "El monto total a cobrar debe superar $15 para continuar con avance Cashea." }, status: :unprocessable_entity
+    end
+
+    cashea_account = current_business.accounts.find_by(id: cashea_payload[:account_id], account_type: "cashea", active: true)
+    if cashea_account.blank?
+      return render json: { error: "No se encontro una cuenta Cashea activa para procesar el avance." }, status: :unprocessable_entity
+    end
+
+    selected_line = cashea_payload[:selected_line].to_s.strip.downcase
+    unless %w[cotidiana principal].include?(selected_line)
+      return render json: { error: "Debes seleccionar una linea Cashea valida." }, status: :unprocessable_entity
+    end
+
+    if selected_line == "cotidiana" && !cashea_account.cashea_supports_cotidiana?
+      return render json: { error: "La cuenta Cashea no permite linea cotidiana." }, status: :unprocessable_entity
+    end
+
+    if selected_line == "principal" && !cashea_account.cashea_supports_principal?
+      return render json: { error: "La cuenta Cashea no permite linea principal." }, status: :unprocessable_entity
+    end
+
+    min_usd = selected_line == "principal" ? cashea_account.cashea_principal_min_purchase_usd.to_d : cashea_account.cashea_min_purchase_usd.to_d
+    if min_usd.positive? && monto_cobro_usd < min_usd
+      return render json: { error: "El monto total del avance no alcanza el minimo requerido para la linea Cashea seleccionada." },
+                    status: :unprocessable_entity
+    end
+
+    initial_usd = parse_decimal(cashea_payload[:initial_usd], default: 0).round(2)
+    if initial_usd.negative?
+      return render json: { error: "El monto inicial Cashea no puede ser negativo." }, status: :unprocessable_entity
+    end
+
+    if initial_usd > monto_cobro_usd
+      return render json: { error: "El monto inicial no puede superar el total del avance." }, status: :unprocessable_entity
+    end
+
+    financed_usd = (monto_cobro_usd - initial_usd).round(2)
+    installments = normalize_cashea_installments(Array(cashea_payload[:installments]))
+
+    if financed_usd.positive? && installments.blank?
+      return render json: { error: "Debes configurar las cuotas Cashea para el saldo financiado." }, status: :unprocessable_entity
+    end
+
+    installments_total = installments.sum { |row| row[:amount_usd].to_d }.round(2)
+    if financed_usd.positive? && (installments_total - financed_usd).abs > 0.01
+      return render json: { error: "La suma de cuotas debe ser igual al saldo financiado Cashea." }, status: :unprocessable_entity
+    end
+
+    payout_account = current_business.accounts.find_by(id: payout_payload[:account_id], active: true, currency: "VES")
+    if payout_account.blank?
+      return render json: { error: "Debes seleccionar una cuenta valida para la entrega del avance." }, status: :unprocessable_entity
+    end
+
+    unless %w[cash_box bank_account].include?(payout_account.account_type.to_s)
+      return render json: { error: "La cuenta de entrega debe ser caja o bancaria." }, status: :unprocessable_entity
+    end
+
+    payout_amount = parse_decimal(payout_payload[:amount], default: 0).round(2)
+    if payout_amount <= 0 || (payout_amount - monto_entrega_bs).abs > 0.01
+      return render json: { error: "El monto de salida debe coincidir con el monto a entregar al cliente." }, status: :unprocessable_entity
+    end
+
+    payout_date = parse_payment_date(payout_payload[:payment_date])
+    if payout_date.blank?
+      return render json: { error: "Debes indicar la fecha del pago de salida." }, status: :unprocessable_entity
+    end
+
+    payout_reference = payout_payload[:reference].to_s.strip
+    include_commission = ActiveModel::Type::Boolean.new.cast(payout_payload[:include_commission])
+
+    if payout_account.account_type == "bank_account" && !payout_reference.match?(/^\d{4}$/)
+      return render json: { error: "La referencia bancaria de salida debe tener 4 digitos." }, status: :unprocessable_entity
+    end
+
+    if include_commission && payout_account.account_type != "bank_account"
+      return render json: { error: "La comision de salida solo aplica para pagos desde cuentas bancarias." }, status: :unprocessable_entity
+    end
+
+    payout_commission_amount = include_commission ? calculated_transfer_commission(payout_amount, from_account: payout_account) : 0.to_d
+    source_required_balance = payout_amount + payout_commission_amount
+    if payout_account.balance.to_d < source_required_balance
+      return render json: { error: "Saldo insuficiente en la cuenta de salida para cubrir monto y comision." }, status: :unprocessable_entity
+    end
+
+    payment_rows = []
+    total_paid = 0.to_d
+    payments_payload.each do |payment|
+      amount = parse_decimal(payment[:amount], default: 0).round(2)
+      next unless amount.positive?
+
+      account = current_business.accounts.find_by(id: payment[:account_id])
+      return render json: { error: "Cuenta de cobro no encontrada." }, status: :unprocessable_entity if account.blank?
+
+      if account.currency.to_s != "VES" || account.account_type.to_s == "cashea"
+        return render json: { error: "Solo se permiten cuentas de cobro en Bs distintas de Cashea." }, status: :unprocessable_entity
+      end
+
+      method = payment_method_for_incoming_payment(account, payment[:method])
+      reference = payment[:reference].to_s.strip
+      payment_date = parse_payment_date(payment[:payment_date])
+      if payment_date.blank?
+        return render json: { error: "Debes indicar la fecha de cada cobro." }, status: :unprocessable_entity
+      end
+
+      if account.account_type == "bank_account" && !reference.match?(/^\d{4}$/)
+        return render json: { error: "La referencia bancaria de cobro debe tener 4 digitos." }, status: :unprocessable_entity
+      end
+
+      payment_rows << {
+        account: account,
+        amount: amount,
+        method: method,
+        reference: reference,
+        payment_date: payment_date,
+      }
+      total_paid += amount
+    end
+
+    if payment_rows.empty?
+      return render json: { error: "Debes registrar al menos un metodo de cobro." }, status: :unprocessable_entity
+    end
+
+    if total_paid + 0.01 < monto_cobro_bs
+      return render json: { error: "El total cobrado no puede ser menor al monto total del avance." }, status: :unprocessable_entity
+    end
+
+    monto_caja_operativa = payout_account.account_type == "cash_box" && payout_account.cash_role == "cash_box" ? payout_amount : 0.to_d
+    monto_caja_deposito = payout_account.account_type == "cash_box" && payout_account.cash_role == "cash_deposit" ? payout_amount : 0.to_d
+
+    cambio_efectivo = current_business.cambio_efectivos.new(
+      user: Current.user,
+      cash_shift: open_cash_shift,
+      efectivo_vendido: monto_entrega_bs,
+      monto_caja_operativa: monto_caja_operativa,
+      monto_caja_deposito: monto_caja_deposito,
+      monto_recibido: monto_cobro_bs,
+      recargo_percent: comision_percent,
+      payment_group: "cashea_advance",
+      currency: "VES",
+      payment_details: {
+        operation_type: "cashea_advance",
+        payout: {
+          account_id: payout_account.id,
+          account_name: payout_account.name_with_cash_role,
+          account_type: payout_account.account_type,
+          amount: payout_amount.to_d.to_f,
+          payment_date: payout_date.iso8601,
+          reference: payout_reference,
+          include_commission: include_commission,
+          commission_amount: payout_commission_amount.to_d.to_f,
+        },
+        cashea: {
+          account_id: cashea_account.id,
+          line: selected_line,
+          initial_usd: initial_usd.to_d.to_f,
+          total_usd: monto_cobro_usd.to_d.to_f,
+          installments: installments.map { |row| { amount_usd: row[:amount_usd].to_d.to_f, due_on: row[:due_on].iso8601 } },
+        },
+        incoming_payments: payment_rows.map do |row|
+          {
+            account_id: row[:account].id,
+            account_name: row[:account].name_with_cash_role,
+            account_type: row[:account].account_type,
+            amount: row[:amount].to_d.to_f,
+            method: row[:method],
+            reference: row[:reference],
+            payment_date: row[:payment_date].iso8601,
+          }
+        end,
+      },
+      occurred_at: Time.current,
+    )
+
+    CambioEfectivo.transaction do
+      cambio_efectivo.save!
+
+      payout_occurred_at = occurred_at_for_date(payout_date)
+      payout_movement_attrs = {
+        cambio_efectivo: cambio_efectivo,
+        movement_kind: "expense",
+        amount: payout_amount,
+        description: "Salida por avance Cashea [CAMBIO_EFECTIVO:#{cambio_efectivo.id}]",
+        occurred_at: payout_occurred_at,
+      }
+      if payout_account.account_type == "bank_account"
+        payout_movement_attrs[:payment_method] = "transfer"
+        payout_movement_attrs[:reference] = payout_reference
+      end
+      payout_account.account_movements.create!(payout_movement_attrs)
+
+      if payout_commission_amount.positive?
+        payout_account.account_movements.create!(
+          cambio_efectivo: cambio_efectivo,
+          movement_kind: "expense",
+          amount: payout_commission_amount,
+          description: "Comision de salida por avance Cashea [CAMBIO_EFECTIVO:#{cambio_efectivo.id}]",
+          payment_method: "transfer",
+          occurred_at: payout_occurred_at,
+        )
+      end
+
+      payment_rows.each do |row|
+        movement_attrs = {
+          cambio_efectivo: cambio_efectivo,
+          movement_kind: "income",
+          amount: row[:amount],
+          description: "Ingreso por avance Cashea [CAMBIO_EFECTIVO:#{cambio_efectivo.id}]",
+          occurred_at: occurred_at_for_date(row[:payment_date]),
+        }
+
+        if row[:account].account_type == "bank_account"
+          movement_attrs[:payment_method] = row[:method]
+          movement_attrs[:reference] = row[:reference]
+        elsif row[:account].account_type == "cash_box"
+          movement_attrs[:payment_method] = "cash"
+        elsif row[:account].account_type == "pos"
+          movement_attrs[:payment_method] = "pos"
+        elsif row[:account].account_type == "biopago"
+          movement_attrs[:payment_method] = "biopago"
+        end
+
+        row[:account].account_movements.create!(movement_attrs)
+      end
+    end
+
+    render json: {
+      id: cambio_efectivo.id,
+      message: "Avance Cashea registrado correctamente.",
+    }, status: :created
+  rescue ActiveRecord::RecordInvalid => e
+    render json: { error: e.record&.errors&.full_messages&.to_sentence.presence || e.message }, status: :unprocessable_entity
+  end
+
   def destroy
     CambioEfectivo.transaction do
       AccountMovement.where(cambio_efectivo_id: @cambio_efectivo.id).find_each(&:destroy!)
@@ -367,6 +636,17 @@ class CambioEfectivosController < ApplicationController
       :delivery_target,
       :delivery_option,
       :payment_group,
+      payments: %i[account_id amount method reference payment_date],
+    )
+  end
+
+  def cashea_advance_params
+    params.require(:cambio_efectivo).permit(
+      :monto_entrega_bs,
+      :comision_percent,
+      :monto_cobro_bs,
+      payout: %i[account_id amount payment_date reference include_commission],
+      cashea: [:account_id, :selected_line, :initial_usd, { installments: %i[amount_usd due_on] }],
       payments: %i[account_id amount method reference payment_date],
     )
   end
@@ -447,6 +727,57 @@ class CambioEfectivosController < ApplicationController
     nil
   rescue ArgumentError
     nil
+  end
+
+  def normalize_cashea_installments(rows)
+    rows.filter_map do |row|
+      amount = parse_decimal(row[:amount_usd], default: 0).round(2)
+      due_on = parse_payment_date(row[:due_on])
+      next if amount <= 0 || due_on.blank?
+
+      { amount_usd: amount, due_on: due_on }
+    end
+  end
+
+  def payment_method_for_incoming_payment(account, raw_method)
+    account_type = account.account_type.to_s
+    if account_type == "bank_account"
+      method = raw_method.to_s
+      return "mobile_payment" if %w[mobile mobile_payment].include?(method)
+      return "transfer" if method == "transfer"
+
+      return "transfer"
+    end
+    return "cash" if account_type == "cash_box"
+    return "pos" if account_type == "pos"
+    return "biopago" if account_type == "biopago"
+
+    raw_method.to_s
+  end
+
+  def occurred_at_for_date(date_value)
+    date = date_value.is_a?(Date) ? date_value : parse_payment_date(date_value)
+    return Time.current if date.blank?
+
+    Time.current.in_time_zone("America/Caracas").change(year: date.year, month: date.month, day: date.day)
+  end
+
+  def calculated_transfer_commission(amount_from, from_account:)
+    account = from_account
+    percent = account.send_commission_percent.to_d
+    minimum = account.send_commission_min.to_d
+    rounding = account.send_commission_rounding.to_s.presence || "superior"
+
+    raw_commission = amount_from.to_d * (percent / 100)
+    cents = case rounding
+            when "inferior"
+              (raw_commission * 100).floor
+            else
+              (raw_commission * 100).round
+            end
+
+    rounded_commission = (BigDecimal(cents.to_s) / 100).round(2)
+    [rounded_commission, minimum].max.round(2)
   end
 
   def initialize_date_filters
