@@ -2415,7 +2415,17 @@ class VentasController < ApplicationController
       scope = scope.where("occurred_at <= ?", @selected_fecha_hasta.in_time_zone.end_of_day)
     end
 
-    @historial_cash_exchanges = scope.limit(50)
+    scoped_rows = scope.limit(100).to_a
+    @historial_cash_exchanges = scoped_rows.reject do |row|
+      details = row.payment_details.is_a?(Hash) ? row.payment_details : {}
+      operation_type = (details["operation_type"] || details[:operation_type]).to_s
+      row.payment_group.to_s == "cashea_advance" || operation_type == "cashea_advance"
+    end
+    @historial_cashea_advances = scoped_rows.select do |row|
+      details = row.payment_details.is_a?(Hash) ? row.payment_details : {}
+      operation_type = (details["operation_type"] || details[:operation_type]).to_s
+      row.payment_group.to_s == "cashea_advance" || operation_type == "cashea_advance"
+    end
   end
 
   def restore_stock_for_sale!(venta, strict: true, skip_missing_product_lot_entries: false)

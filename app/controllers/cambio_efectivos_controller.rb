@@ -1,7 +1,8 @@
 class CambioEfectivosController < ApplicationController
   before_action :require_business
   before_action -> { require_module_access!(:ventas) }
-  before_action :ensure_can_manage_cash_exchange!, only: %i[create validate cashea_advance]
+  before_action :ensure_can_manage_cash_exchange!, only: %i[create validate]
+  before_action :ensure_can_manage_cashea_advance!, only: %i[cashea_advance]
   before_action :set_cambio_efectivo, only: %i[destroy]
   before_action :authorize_destroy!, only: %i[destroy]
 
@@ -439,11 +440,6 @@ class CambioEfectivosController < ApplicationController
     end
 
     payout_commission_amount = include_commission ? calculated_transfer_commission(payout_amount, from_account: payout_account) : 0.to_d
-    source_required_balance = payout_amount + payout_commission_amount
-    if payout_account.balance.to_d < source_required_balance
-      return render json: { error: "Saldo insuficiente en la cuenta de salida para cubrir monto y comision." }, status: :unprocessable_entity
-    end
-
     payment_rows = []
     total_paid = 0.to_d
     payments_payload.each do |payment|
@@ -583,6 +579,12 @@ class CambioEfectivosController < ApplicationController
 
         row[:account].account_movements.create!(movement_attrs)
       end
+
+      create_cashea_advance_installment_debts!(
+        cambio_efectivo: cambio_efectivo,
+        installments: installments,
+        issued_on: payout_date,
+      )
     end
 
     render json: {
@@ -595,11 +597,12 @@ class CambioEfectivosController < ApplicationController
 
   def destroy
     CambioEfectivo.transaction do
+      destroy_related_cashea_advance_records!(@cambio_efectivo)
       AccountMovement.where(cambio_efectivo_id: @cambio_efectivo.id).find_each(&:destroy!)
       @cambio_efectivo.destroy!
     end
 
-    redirect_to historial_ventas_path, notice: "Operacion de pasarela eliminada y movimientos revertidos."
+    redirect_to historial_ventas_path, notice: "Operacion eliminada y movimientos/deudas relacionados fueron revertidos."
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotDestroyed => e
     redirect_to historial_ventas_path, alert: e.message.presence || "No se pudo eliminar la operacion de pasarela."
   end
@@ -623,6 +626,12 @@ class CambioEfectivosController < ApplicationController
     unless current_user_admin? || current_user_manager?
       return render json: { error: "Solo encargado o administrador pueden usar la pasarela de cambios." }, status: :forbidden
     end
+  end
+
+  def ensure_can_manage_cashea_advance!
+    return if current_user_admin?
+
+    render json: { error: "Solo administrador puede registrar avances Cashea." }, status: :forbidden
   end
 
   def cambio_efectivo_params
@@ -778,6 +787,58 @@ class CambioEfectivosController < ApplicationController
 
     rounded_commission = (BigDecimal(cents.to_s) / 100).round(2)
     [rounded_commission, minimum].max.round(2)
+  end
+
+  def create_cashea_advance_installment_debts!(cambio_efectivo:, installments:, issued_on:)
+    rows = Array(installments)
+    return if rows.empty?
+
+    cashea_cliente = cashea_receivable_cliente!
+    group_token = if Debt.column_names.include?("group_token")
+      generated_debt_group_token
+    end
+
+    rows.each_with_index do |installment, index|
+      amount = installment[:amount_usd].to_d.round(2)
+      next unless amount.positive?
+
+      debt_attrs = {
+        name: "Cuota Cashea Avance ##{cambio_efectivo.id} - #{index + 1}",
+        description: "Cuota Cashea avance ##{cambio_efectivo.id} - #{index + 1} [CASHEA] [CASHEA_ADVANCE] [CAMBIO_EFECTIVO:#{cambio_efectivo.id}]",
+        debt_kind: "receivable",
+        amount: amount,
+        currency: "USD",
+        issued_on: issued_on,
+        due_on: installment[:due_on],
+        cliente: cashea_cliente,
+      }
+      debt_attrs[:group_token] = group_token if group_token.present?
+
+      current_business.debts.create!(debt_attrs)
+    end
+  end
+
+  def cashea_receivable_cliente!
+    cashea_name = "Grupo Cashea VE, C.A"
+    existing_cliente = current_business.clientes.where("LOWER(name) = ?", cashea_name.downcase).order(:id).first
+    return existing_cliente if existing_cliente.present?
+
+    current_business.clientes.create!(
+      name: cashea_name,
+      document_type: "J",
+      document_number: nil,
+      phone: nil,
+      address: nil,
+    )
+  end
+
+  def generated_debt_group_token
+    "CASHEA_ADV_#{SecureRandom.hex(10).upcase}"
+  end
+
+  def destroy_related_cashea_advance_records!(cambio_efectivo)
+    tag = "[CAMBIO_EFECTIVO:#{cambio_efectivo.id}]"
+    current_business.debts.where("description LIKE ?", "%#{tag}%").find_each(&:destroy!)
   end
 
   def initialize_date_filters
