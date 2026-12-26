@@ -4094,26 +4094,181 @@
           : `<p class="text-sm font-semibold text-slate-700">Linea seleccionada: ${lineOptions[0].label}</p>
              <input type="hidden" id="cashea-advance-line-selector" value="${lineOptions[0].key}" />`;
 
-        const response = await window.Swal.fire({
-          title: 'Linea Cashea',
-          html: `<div class="space-y-3 text-left">${html}</div>`,
-          showCancelButton: true,
-          confirmButtonText: 'Continuar',
-          cancelButtonText: 'Cancelar',
-          heightAuto: false,
-          preConfirm: () => {
-            const selector = document.getElementById('cashea-advance-line-selector');
-            const selectedLine = String(selector?.value || '').trim();
-            const row = lineOptions.find((entry) => entry.key === selectedLine);
-            if (!row) {
-              window.Swal.showValidationMessage('Debes seleccionar una linea Cashea valida.');
-              return null;
-            }
-            return { selectedLine: row.key, lineMinPurchase: row.min };
-          },
-        });
+        const clientPickerHtml = `
+          <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+            <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Cliente de cuenta Cashea</p>
+            <div class="relative mt-2">
+              <input id="cashea-advance-client-search" type="text" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700" placeholder="Buscar cliente">
+              <div id="cashea-advance-client-results" class="absolute z-20 mt-2 hidden w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
+                <button type="button" id="cashea-advance-client-add" class="flex w-full items-center gap-2 border-b border-slate-100 px-3 py-2 text-left text-sm font-semibold text-sky-700 hover:bg-sky-50">
+                  <i data-lucide="user-plus" class="h-4 w-4"></i>
+                  Agregar cliente
+                </button>
+                <div id="cashea-advance-client-list" class="max-h-44 overflow-y-auto"></div>
+              </div>
+            </div>
+            <div id="cashea-advance-client-selected" class="mt-2 ${selectedClient ? 'flex' : 'hidden'} items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2">
+              <div>
+                <p class="text-[11px] text-slate-500">Cliente seleccionado</p>
+                <p id="cashea-advance-client-name" class="text-sm font-semibold text-slate-700">${selectedClient ? escapeHtml(`${selectedClient.name} (${selectedClient.document || 'N/A'})`) : ''}</p>
+              </div>
+              <button id="cashea-advance-client-clear" type="button" class="text-slate-400 hover:text-rose-500">
+                <i data-lucide="x" class="h-4 w-4"></i>
+              </button>
+            </div>
+            <p id="cashea-advance-client-empty" class="mt-2 text-xs text-slate-500 ${selectedClient ? 'hidden' : ''}">Debes seleccionar un cliente.</p>
+          </div>
+        `;
 
-        return response.isConfirmed ? response.value : null;
+        while (true) {
+          let requestedClientCreation = false;
+          let requestedClientCreationPreset = '';
+
+          const response = await window.Swal.fire({
+            title: 'Linea Cashea',
+            html: `<div class="space-y-3 text-left">${clientPickerHtml}${html}</div>`,
+            showCancelButton: true,
+            confirmButtonText: 'Continuar',
+            cancelButtonText: 'Cancelar',
+            heightAuto: false,
+            didOpen: () => {
+              const dialog = window.Swal.getHtmlContainer();
+              if (!dialog) return;
+
+              window.initializeLucideIcons?.();
+
+              const clientSearchInput = dialog.querySelector('#cashea-advance-client-search');
+              const clientResults = dialog.querySelector('#cashea-advance-client-results');
+              const clientList = dialog.querySelector('#cashea-advance-client-list');
+              const clientAddButton = dialog.querySelector('#cashea-advance-client-add');
+              const clientSelectedNode = dialog.querySelector('#cashea-advance-client-selected');
+              const clientNameNode = dialog.querySelector('#cashea-advance-client-name');
+              const clientEmptyNode = dialog.querySelector('#cashea-advance-client-empty');
+              const clientClearButton = dialog.querySelector('#cashea-advance-client-clear');
+              let searchTimeout = null;
+
+              const syncClientSelectionState = () => {
+                if (!clientSelectedNode || !clientNameNode || !clientEmptyNode) return;
+                if (selectedClient) {
+                  clientNameNode.textContent = `${selectedClient.name} (${selectedClient.document || 'N/A'})`;
+                  clientSelectedNode.classList.remove('hidden');
+                  clientSelectedNode.classList.add('flex');
+                  clientEmptyNode.classList.add('hidden');
+                } else {
+                  clientNameNode.textContent = '';
+                  clientSelectedNode.classList.add('hidden');
+                  clientSelectedNode.classList.remove('flex');
+                  clientEmptyNode.classList.remove('hidden');
+                }
+              };
+
+              const hideClientResults = () => {
+                clientResults?.classList.add('hidden');
+              };
+
+              const renderClientResults = (clients) => {
+                if (!clientList || !clientResults) return;
+                if (!Array.isArray(clients) || clients.length === 0) {
+                  clientList.innerHTML = '<p class="px-3 py-2 text-sm text-slate-500">Sin coincidencias</p>';
+                  clientResults.classList.remove('hidden');
+                  return;
+                }
+
+                clientList.innerHTML = clients.map((client) => {
+                  const benefitsJson = escapeHtml(JSON.stringify(client.benefits || {}));
+                  return `
+                    <button type="button" class="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-slate-50" data-client-id="${client.id}" data-client-name="${escapeHtml(client.name)}" data-client-doc="${escapeHtml(client.document || '')}" data-client-phone="${escapeHtml(client.phone || '')}" data-client-benefits="${benefitsJson}">
+                      <span>${escapeHtml(client.name)}</span>
+                      <span class="text-xs text-slate-400">${escapeHtml(client.document || '')}</span>
+                    </button>
+                  `;
+                }).join('');
+                clientResults.classList.remove('hidden');
+              };
+
+              const searchClientsForCasheaLine = async (query) => {
+                if (!query || query.length < 1) {
+                  hideClientResults();
+                  return;
+                }
+                try {
+                  const responseSearch = await fetch(`/clientes/search?q=${encodeURIComponent(query)}`);
+                  const data = await responseSearch.json();
+                  renderClientResults(data.clients || []);
+                } catch (_error) {
+                  renderClientResults([]);
+                }
+              };
+
+              clientSearchInput?.addEventListener('input', () => {
+                const query = clientSearchInput.value.trim();
+                if (searchTimeout) clearTimeout(searchTimeout);
+                searchTimeout = setTimeout(() => searchClientsForCasheaLine(query), 250);
+              });
+
+              clientSearchInput?.addEventListener('focus', () => {
+                const query = clientSearchInput.value.trim();
+                if (query.length > 0) searchClientsForCasheaLine(query);
+              });
+
+              clientAddButton?.addEventListener('click', () => {
+                requestedClientCreation = true;
+                requestedClientCreationPreset = clientSearchInput?.value?.trim?.() || '';
+                window.Swal.close();
+              });
+
+              clientList?.addEventListener('click', (event) => {
+                const button = event.target.closest('button[data-client-id]');
+                if (!button) return;
+                setSelectedClient({
+                  id: button.dataset.clientId,
+                  name: button.dataset.clientName,
+                  document: button.dataset.clientDoc,
+                  phone: button.dataset.clientPhone || '',
+                  benefits: parseClientBenefits(button.dataset.clientBenefits),
+                });
+                syncClientSelectionState();
+                hideClientResults();
+              });
+
+              clientClearButton?.addEventListener('click', () => {
+                setSelectedClient(null);
+                syncClientSelectionState();
+              });
+
+              document.addEventListener('click', (event) => {
+                if (!clientResults || clientResults.classList.contains('hidden')) return;
+                if (clientResults.contains(event.target)) return;
+                if (clientSearchInput && clientSearchInput.contains(event.target)) return;
+                hideClientResults();
+              }, { once: true });
+
+              syncClientSelectionState();
+            },
+            preConfirm: () => {
+              if (!selectedClient?.id) {
+                window.Swal.showValidationMessage('Debes seleccionar un cliente antes de continuar con Cashea.');
+                return null;
+              }
+
+              const selector = document.getElementById('cashea-advance-line-selector');
+              const selectedLine = String(selector?.value || '').trim();
+              const row = lineOptions.find((entry) => entry.key === selectedLine);
+              if (!row) {
+                window.Swal.showValidationMessage('Debes seleccionar una linea Cashea valida.');
+                return null;
+              }
+              return { selectedLine: row.key, lineMinPurchase: row.min };
+            },
+          });
+
+          if (requestedClientCreation) {
+            await openClientModal(requestedClientCreationPreset);
+            continue;
+          }
+
+          return response.isConfirmed ? response.value : null;
+        }
       };
 
       const askCasheaInitialAndInstallmentsForAdvance = async ({ selectedLine, totalUsd, casheaAccount }) => {
@@ -11738,8 +11893,8 @@
         throw new Error(responseText.trim() || fallbackMessage || 'El servidor devolvio una respuesta invalida.');
       };
 
-      const openClientModal = (presetName) => {
-        if (!window.Swal) return;
+      const openClientModal = (presetName, options = {}) => {
+        if (!window.Swal) return Promise.resolve(null);
 
         const onlyDigits = (value) => String(value || '').replace(/\D/g, '');
         const documentRuleByType = (documentType) => {
@@ -11782,7 +11937,7 @@
           </div>
         `;
 
-        window.Swal.fire({
+        return window.Swal.fire({
           title: 'Nuevo cliente',
           html: modalHtml,
           showCancelButton: true,
@@ -11906,6 +12061,10 @@
           if (!client) return;
           setSelectedClient(client);
           hideClientResults();
+          if (typeof options.onSaved === 'function') {
+            options.onSaved(client);
+          }
+          return client;
         });
       };
 
