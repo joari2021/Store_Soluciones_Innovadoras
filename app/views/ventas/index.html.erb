@@ -4385,7 +4385,7 @@
                 </div>
                 <div>
                   <label class="text-xs font-semibold uppercase tracking-wide text-slate-500">Monto salida (Bs)</label>
-                  <input type="text" inputmode="decimal" autocomplete="off" data-cashea-advance-payout-amount class="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700" data-money-mask="true" data-money-symbol="Bs" />
+                  <input type="text" inputmode="decimal" autocomplete="off" data-cashea-advance-payout-amount class="mt-1 w-full rounded-xl border border-slate-300 bg-slate-100 px-3 py-2 text-sm text-slate-700" data-money-mask="true" data-money-symbol="Bs" readonly />
                 </div>
                 <div>
                   <label class="text-xs font-semibold uppercase tracking-wide text-slate-500">Fecha de salida</label>
@@ -4452,7 +4452,7 @@
                 const totalUsd = bcvRate > 0 ? roundTo(total / bcvRate, 2) : 0;
                 totalUsdLabel.textContent = `$ ${formatNumber(totalUsd, 2)}`;
               }
-              if (payoutAmountInput && parseMoneyInput(payoutAmountInput) <= 0) {
+              if (payoutAmountInput) {
                 setMoneyInputValue(payoutAmountInput, amount, 'Bs');
               }
             };
@@ -4498,7 +4498,6 @@
             amountUsdInput?.addEventListener('blur', syncFromUsd);
             percentInput?.addEventListener('input', recalcTotal);
             payoutAccountSelect?.addEventListener('change', togglePayoutFields);
-            payoutAmountInput?.addEventListener('input', togglePayoutFields);
             commissionCheckbox?.addEventListener('change', togglePayoutFields);
 
             syncFromBs();
