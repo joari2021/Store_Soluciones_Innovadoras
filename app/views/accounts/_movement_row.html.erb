@@ -62,6 +62,7 @@
                 class="js-icon-tooltip inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-700 shadow-sm transition-colors hover:bg-indigo-100 hover:text-indigo-800"
                 data-edit-time-toggle="true"
                 data-edit-time-url="<%= update_movement_time_account_path(@account, movement_id: movement.id) %>"
+                data-current-date="<%= movement.occurred_at.in_time_zone('America/Caracas').strftime('%d-%m-%Y') %>"
                 data-current-time="<%= movement.occurred_at.in_time_zone('America/Caracas').strftime('%H:%M') %>"
                 data-current-reference="<%= movement_reference_value %>"
                 data-current-payment-date="<%= movement_occurred_label %>"
@@ -69,9 +70,9 @@
                 data-current-amount-value="<%= movement.amount.to_d.to_s('F') %>"
                 data-current-kind-label="<%= movement.movement_kind_label %>"
                 data-current-description="<%= movement_description_value %>"
-                data-tooltip="Editar hora, referencia y monto"
+                data-tooltip="Editar fecha, hora, referencia y monto"
                 data-tooltip-side="left"
-                aria-label="Editar hora, referencia y monto">
+                aria-label="Editar fecha, hora, referencia y monto">
           <i data-lucide="pencil-line" class="h-4 w-4"></i>
         </button>
       <% end %>

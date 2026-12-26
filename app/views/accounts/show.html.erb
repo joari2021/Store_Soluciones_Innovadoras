@@ -403,6 +403,7 @@
                               class="js-icon-tooltip inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-700 shadow-sm transition-colors hover:bg-indigo-100 hover:text-indigo-800"
                               data-edit-time-toggle="true"
                               data-edit-time-url="<%= update_movement_time_account_path(@account, movement_id: movement.id) %>"
+                              data-current-date="<%= movement.occurred_at.in_time_zone('America/Caracas').strftime('%d-%m-%Y') %>"
                               data-current-time="<%= movement.occurred_at.in_time_zone('America/Caracas').strftime('%H:%M') %>"
                               data-current-reference="<%= movement_reference_value %>"
                               data-current-payment-date="<%= movement_occurred_label %>"
@@ -410,9 +411,9 @@
                               data-current-amount-value="<%= movement.amount.to_d.to_s('F') %>"
                               data-current-kind-label="<%= movement.movement_kind_label %>"
                               data-current-description="<%= movement_description_value %>"
-                              data-tooltip="Editar hora, referencia y monto"
+                              data-tooltip="Editar fecha, hora, referencia y monto"
                               data-tooltip-side="left"
-                              aria-label="Editar hora, referencia y monto">
+                              aria-label="Editar fecha, hora, referencia y monto">
                           <i data-lucide="pencil-line" class="h-4 w-4"></i>
                         </button>
                       <% end %>
@@ -1044,8 +1045,21 @@
         }
       };
 
-      const askMovementQuickEdit = async ({ initialTime, initialReference, initialAmountValue, movementKindLabel, paymentDate, amount, description }) => {
+      const askMovementQuickEdit = async ({ initialDate, initialTime, initialReference, initialAmountValue, movementKindLabel, paymentDate, amount, description }) => {
         const validTime = (value) => String(value || '').match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+        const validDate = (value) => {
+          const normalized = String(value || '').trim();
+          if (!normalized) return false;
+          if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) return true;
+          if (!/^\d{1,2}-\d{1,2}-\d{4}$/.test(normalized)) return false;
+          const parts = normalized.split('-');
+          const day = Number(parts[0]);
+          const month = Number(parts[1]);
+          const year = Number(parts[2]);
+          if (!Number.isInteger(day) || !Number.isInteger(month) || !Number.isInteger(year)) return false;
+          const probe = new Date(Date.UTC(year, month - 1, day));
+          return probe.getUTCFullYear() === year && probe.getUTCMonth() === (month - 1) && probe.getUTCDate() === day;
+        };
         const validReference = (value) => {
           const normalized = String(value || '').trim();
           if (!normalized) return true;
@@ -1079,8 +1093,16 @@
                   <p class="mt-1 text-sm text-slate-700"><span class="font-semibold">Monto:</span> ${escapeHtml(amount || '-')}</p>
                   <p class="mt-1 text-sm text-slate-700"><span class="font-semibold">Descripcion:</span> ${escapeHtml(description || '-')}</p>
                 </div>
-                <label class="block text-sm font-medium text-slate-600">Hora</label>
-                <input id="movement-quick-time" type="time" value="${String(initialTime || '')}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label class="block text-sm font-medium text-slate-600">Fecha</label>
+                    <input id="movement-quick-date" type="text" value="${String(initialDate || '')}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="dd-mm-aaaa" />
+                  </div>
+                  <div>
+                    <label class="block text-sm font-medium text-slate-600">Hora</label>
+                    <input id="movement-quick-time" type="time" value="${String(initialTime || '')}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                  </div>
+                </div>
                 <label class="block text-sm font-medium text-slate-600">Monto</label>
                 <input id="movement-quick-amount" type="text" inputmode="decimal" value="${escapeHtml(amountValueForInput)}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="0,00" />
                 <label class="block text-sm font-medium text-slate-600">Referencia (4 digitos)</label>
@@ -1093,9 +1115,13 @@
             focusConfirm: false,
             heightAuto: false,
             preConfirm: () => {
+              const dateValue = String(document.getElementById('movement-quick-date')?.value || '').trim();
               const timeValue = String(document.getElementById('movement-quick-time')?.value || '').trim();
               const amountValue = String(document.getElementById('movement-quick-amount')?.value || '').trim();
               const referenceValue = String(document.getElementById('movement-quick-reference')?.value || '').trim();
+              if (!validDate(dateValue)) {
+                return 'Indica una fecha valida en formato dd-mm-aaaa.';
+              }
               if (!validTime(timeValue)) {
                 return 'Indica una hora valida en formato HH:MM.';
               }
@@ -1105,19 +1131,21 @@
               if (!validReference(referenceValue)) {
                 return 'La referencia debe tener exactamente 4 digitos.';
               }
-              return { movement_time: timeValue, movement_reference: referenceValue, movement_amount: amountValue };
+              return { movement_date: dateValue, movement_time: timeValue, movement_reference: referenceValue, movement_amount: amountValue };
             },
           });
           return result.isConfirmed ? result.value : null;
         }
 
+        const dateValue = String(window.prompt('Indica la nueva fecha (dd-mm-aaaa):', initialDate || '') || '').trim();
+        if (!validDate(dateValue)) return null;
         const timeValue = String(window.prompt('Indica la nueva hora (HH:MM):', initialTime || '') || '').trim();
         if (!validTime(timeValue)) return null;
         const amountValue = String(window.prompt('Indica el monto:', amountValueForInput || '') || '').trim();
         if (!validAmount(amountValue)) return null;
         const referenceValue = String(window.prompt('Indica la referencia (4 digitos, opcional):', initialReference || '') || '').trim();
         if (!validReference(referenceValue)) return null;
-        return { movement_time: timeValue, movement_reference: referenceValue, movement_amount: amountValue };
+        return { movement_date: dateValue, movement_time: timeValue, movement_reference: referenceValue, movement_amount: amountValue };
       };
 
       document.addEventListener('click', async (event) => {
@@ -1129,6 +1157,7 @@
 
         const movementId = String(button.closest('[data-movement-row="true"]')?.dataset.movementId || '').trim();
         const selectedEdit = await askMovementQuickEdit({
+          initialDate: button.dataset.currentDate || '',
           initialTime: button.dataset.currentTime || '',
           initialReference: button.dataset.currentReference || '',
           initialAmountValue: button.dataset.currentAmountValue || '',
@@ -1184,14 +1213,22 @@
 
           const currentRow = tableBody.querySelector(`[data-movement-row="true"][data-movement-id="${movementId}"]`);
           if (currentRow) currentRow.classList.add('bg-amber-50', 'ring-1', 'ring-inset', 'ring-amber-200');
-          button.dataset.currentTime = String(selectedEdit.movement_time || '');
+          button.dataset.currentDate = Object.prototype.hasOwnProperty.call(data, 'occurred_at_date_value')
+            ? String(data.occurred_at_date_value || '')
+            : String(selectedEdit.movement_date || '');
+          button.dataset.currentTime = Object.prototype.hasOwnProperty.call(data, 'occurred_at_time_value')
+            ? String(data.occurred_at_time_value || '')
+            : String(selectedEdit.movement_time || '');
           button.dataset.currentReference = String(selectedEdit.movement_reference || '');
           button.dataset.currentAmountValue = String(selectedEdit.movement_amount || '');
+          if (Object.prototype.hasOwnProperty.call(data, 'occurred_at_label')) {
+            button.dataset.currentPaymentDate = String(data.occurred_at_label || '');
+          }
           if (Object.prototype.hasOwnProperty.call(data, 'amount_label')) {
             button.dataset.currentAmount = String(data.amount_label || button.dataset.currentAmount || '');
           }
           sortRowsByDateDesc();
-          showNotice('Hora, referencia y monto actualizados correctamente.', 'success');
+          showNotice('Fecha, hora, referencia y monto actualizados correctamente.', 'success');
         } catch (_error) {
           showNotice('No se pudo actualizar el movimiento.', 'error');
         } finally {

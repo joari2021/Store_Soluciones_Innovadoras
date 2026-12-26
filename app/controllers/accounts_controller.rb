@@ -509,6 +509,16 @@ class AccountsController < ApplicationController
   end
 
   def update_movement_time
+    movement_date = parse_transfer_date(params[:movement_date])
+    if movement_date.blank?
+      if request.format.json?
+        return render json: { error: "Indica una fecha valida en formato dd-mm-aaaa." }, status: :unprocessable_entity
+      end
+
+      return redirect_to edit_movement_time_account_path(@account, movement_id: @movement.id),
+                         alert: "Indica una fecha valida en formato dd-mm-aaaa."
+    end
+
     time_parts = parse_time_only(params[:movement_time])
     if time_parts.blank?
       if request.format.json?
@@ -550,7 +560,14 @@ class AccountsController < ApplicationController
     base_time = @movement.occurred_at&.in_time_zone("America/Caracas") ||
                 @movement.created_at&.in_time_zone("America/Caracas") ||
                 Time.current.in_time_zone("America/Caracas")
-    updated_occurred_at = base_time.change(hour: time_parts[0], min: time_parts[1], sec: 0)
+    updated_occurred_at = base_time.change(
+      year: movement_date.year,
+      month: movement_date.month,
+      day: movement_date.day,
+      hour: time_parts[0],
+      min: time_parts[1],
+      sec: 0,
+    )
 
     updated_targets = movement_time_update_targets(@movement)
 
@@ -571,6 +588,8 @@ class AccountsController < ApplicationController
                       updated_ids: updated_targets.map(&:id),
                       occurred_at_iso: updated_occurred_at.in_time_zone("America/Caracas").iso8601,
                       occurred_at_label: movement_occurred_at_label(updated_occurred_at),
+                      occurred_at_date_value: updated_occurred_at.in_time_zone("America/Caracas").strftime("%d-%m-%Y"),
+                      occurred_at_time_value: updated_occurred_at.in_time_zone("America/Caracas").strftime("%H:%M"),
                       reference_label: updated_reference.presence || "-",
                       reference_digits: updated_reference.to_s.gsub(/\D/, ""),
                       amount_label: signed_label,
@@ -579,7 +598,7 @@ class AccountsController < ApplicationController
     end
 
     redirect_to account_path(@account, movement_id: @movement.id),
-                notice: "Hora, referencia y monto del movimiento actualizados correctamente."
+                notice: "Fecha, hora, referencia y monto del movimiento actualizados correctamente."
   rescue ActiveRecord::RecordInvalid => e
     if request.format.json?
       return render json: { error: e.record&.errors&.full_messages&.to_sentence.presence || e.message }, status: :unprocessable_entity
