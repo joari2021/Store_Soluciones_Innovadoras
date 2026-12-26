@@ -1,12 +1,46 @@
 module ApplicationHelper
   include Pagy::Frontend
 
+  TAB_MODULE_TITLES = [
+    [/\/dashboard/, 'Dashboard'],
+    [/\/ventas\/historial/, 'Historial de Ventas'],
+    [/\/ventas\/\d+(\/|$)/, 'Historial de Ventas'],
+    [/\/ventas/, 'Ventas'],
+    [/\/inventarios/, 'Auditoria'],
+    [/\/cierres-turno/, 'Cierres de Turno'],
+    [/\/productos/, 'Productos'],
+    [/\/catalogo/, 'Catalogo'],
+    [/\/services/, 'Servicios'],
+    [/\/descuentos-programados/, 'Descuentos'],
+    [/\/deudas/, 'Deudas'],
+    [/\/expenses|\/gastos/, 'Gastos'],
+    [/\/loss_recoveries|\/recuperacion-perdidas/, 'Recuperacion'],
+    [/\/cuentas/, 'Cuentas'],
+    [/\/facturas|\/facturas-compra/, 'Facturas de Compra'],
+    [/\/suppliers/, 'Proveedores'],
+    [/\/clientes/, 'Clientes'],
+    [/\/tasa_cambios/, 'Tasas de Divisas'],
+    [/\/venta_eliminadas|\/metricas/, 'Metricas'],
+    [/\/configuracion/, 'Configuracion'],
+    [/\/negocios/, 'Negocios']
+  ].freeze
+
   def truncated_name(name, length = 20, omission = '...')
     if name.length > length
       "#{name[0, length]}#{omission}"
     else
       name
     end
+  end
+
+  def application_tab_title
+    custom_title = content_for?(:page_title) ? content_for(:page_title) : nil
+    return custom_title if custom_title.present?
+
+    business_initials = business_name_initials(current_business&.name)
+    module_title = parent_module_title_from_path(request&.path)
+
+    [business_initials, module_title].compact.reject(&:blank?).join(' | ').presence || 'Innova Business'
   end
 
   def format_money(value, unit: '', precision: 2)
@@ -268,6 +302,23 @@ module ApplicationHelper
   end
 
   private
+
+  def business_name_initials(name)
+    words = name.to_s.scan(/\p{Alnum}+/)
+    initials = words.filter_map { |word| word[0]&.upcase }.join
+    initials.presence || 'IB'
+  end
+
+  def parent_module_title_from_path(path)
+    normalized_path = path.to_s
+    return nil if normalized_path.blank?
+
+    TAB_MODULE_TITLES.each do |pattern, label|
+      return label if normalized_path.match?(pattern)
+    end
+
+    nil
+  end
 
   def strip_internal_metadata_tags(text)
     text.to_s
