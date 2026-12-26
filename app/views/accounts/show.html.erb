@@ -1066,7 +1066,12 @@
           return /^\d{4}$/.test(normalized);
         };
         const parseAmount = (value) => {
-          const normalized = String(value || '').trim().replace(/\s/g, '').replace(/\./g, '').replace(',', '.');
+          const normalized = String(value || '')
+            .replace(/[^\d,.\-]/g, '')
+            .trim()
+            .replace(/\s/g, '')
+            .replace(/\./g, '')
+            .replace(',', '.');
           const numeric = Number(normalized);
           return Number.isFinite(numeric) ? numeric : NaN;
         };
@@ -1104,7 +1109,7 @@
                   </div>
                 </div>
                 <label class="block text-sm font-medium text-slate-600">Monto</label>
-                <input id="movement-quick-amount" type="text" inputmode="decimal" value="${escapeHtml(amountValueForInput)}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="0,00" />
+                <input id="movement-quick-amount" type="text" inputmode="decimal" value="${escapeHtml(amountValueForInput)}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="<%= @account.currency_symbol %> 0,00" data-money-mask="true" data-money-symbol="<%= @account.currency_symbol %>" />
                 <label class="block text-sm font-medium text-slate-600">Referencia (4 digitos)</label>
                 <input id="movement-quick-reference" type="text" inputmode="numeric" maxlength="4" value="${String(initialReference || '')}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Ej: 6785" />
               </div>
@@ -1114,10 +1119,29 @@
             cancelButtonText: 'Cancelar',
             focusConfirm: false,
             heightAuto: false,
+            didOpen: () => {
+              const dialog = window.Swal.getHtmlContainer();
+              if (!dialog) return;
+
+              const amountInput = dialog.querySelector('#movement-quick-amount');
+              if (!amountInput) return;
+
+              if (window.MoneyInputMask?.init) window.MoneyInputMask.init(dialog);
+              if (window.MoneyInputMask?.setValue) {
+                const initialNumericAmount = Number(initialAmountValue);
+                if (Number.isFinite(initialNumericAmount) && initialNumericAmount > 0) {
+                  window.MoneyInputMask.setValue(amountInput, initialNumericAmount, '<%= @account.currency_symbol %>');
+                }
+              }
+            },
             preConfirm: () => {
               const dateValue = String(document.getElementById('movement-quick-date')?.value || '').trim();
               const timeValue = String(document.getElementById('movement-quick-time')?.value || '').trim();
-              const amountValue = String(document.getElementById('movement-quick-amount')?.value || '').trim();
+              const amountInput = document.getElementById('movement-quick-amount');
+              const amountValue = String(amountInput?.value || '').trim();
+              const amountNumeric = window.MoneyInputMask?.parseValue
+                ? Number(window.MoneyInputMask.parseValue(amountInput))
+                : parseAmount(amountValue);
               const referenceValue = String(document.getElementById('movement-quick-reference')?.value || '').trim();
               if (!validDate(dateValue)) {
                 return 'Indica una fecha valida en formato dd-mm-aaaa.';
@@ -1125,13 +1149,18 @@
               if (!validTime(timeValue)) {
                 return 'Indica una hora valida en formato HH:MM.';
               }
-              if (!validAmount(amountValue)) {
+              if (!Number.isFinite(amountNumeric) || amountNumeric <= 0) {
                 return 'Indica un monto valido mayor a 0.';
               }
               if (!validReference(referenceValue)) {
                 return 'La referencia debe tener exactamente 4 digitos.';
               }
-              return { movement_date: dateValue, movement_time: timeValue, movement_reference: referenceValue, movement_amount: amountValue };
+              return {
+                movement_date: dateValue,
+                movement_time: timeValue,
+                movement_reference: referenceValue,
+                movement_amount: amountNumeric.toFixed(2).replace('.', ','),
+              };
             },
           });
           return result.isConfirmed ? result.value : null;
