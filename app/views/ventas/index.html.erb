@@ -1823,6 +1823,7 @@
         const vatLabel = String(config.vatLabel || 'Sin IVA');
         const allowCredit = config.allowCredit !== false;
         const allowChange = config.allowChange !== false;
+        const allowZeroPayment = config.allowZeroPayment === true;
         const allowedAccountFilter = typeof config.allowedAccountFilter === 'function'
           ? config.allowedAccountFilter
           : null;
@@ -3260,12 +3261,12 @@
               if (Math.abs(remaining) <= paymentTolerance) remaining = 0;
               const creditCoversPendingBalance = allowCredit && creditEnabled && remaining > paymentTolerance;
 
-              if (payments.length === 0 && !creditCoversPendingBalance) {
+              if (payments.length === 0 && !creditCoversPendingBalance && !allowZeroPayment) {
                 window.Swal.showValidationMessage('Registra al menos un pago.');
                 return null;
               }
 
-              if (remaining > paymentTolerance && !creditCoversPendingBalance) {
+              if (remaining > paymentTolerance && !creditCoversPendingBalance && !allowZeroPayment) {
                 window.Swal.showValidationMessage(`Falta por cancelar ${formatBaseMoney(remaining)}`);
                 return null;
               }
@@ -4768,6 +4769,7 @@
             vatBase: 0,
           },
           vatLabel: 'Avance Cashea',
+          allowZeroPayment: Number(casheaConfig.initial_usd || 0) <= 0,
           allowCredit: false,
           allowChange: false,
           baseCurrencyOverride: 'ves',

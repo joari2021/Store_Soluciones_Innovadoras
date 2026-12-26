@@ -474,11 +474,13 @@ class CambioEfectivosController < ApplicationController
       total_paid += amount
     end
 
-    if payment_rows.empty?
+    cashea_zero_initial = initial_usd <= 0.to_d
+
+    if payment_rows.empty? && !cashea_zero_initial
       return render json: { error: "Debes registrar al menos un metodo de cobro." }, status: :unprocessable_entity
     end
 
-    if total_paid + 0.01 < monto_cobro_bs
+    if !cashea_zero_initial && total_paid + 0.01 < monto_cobro_bs
       return render json: { error: "El total cobrado no puede ser menor al monto total del avance." }, status: :unprocessable_entity
     end
 
