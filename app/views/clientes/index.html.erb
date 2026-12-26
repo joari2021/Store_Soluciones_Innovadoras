@@ -160,6 +160,17 @@
 
     const getTableRows = () => Array.from(document.querySelectorAll('.client-table-row'));
     const getMobileCards = () => Array.from(document.querySelectorAll('.client-mobile-card'));
+    const getLazyClientFrames = () => Array.from(document.querySelectorAll('turbo-frame[id^="clientes-"]'));
+
+    const restorePausedLazyFrames = () => {
+      getLazyClientFrames().forEach((frame) => {
+        const pausedSrc = String(frame.dataset.pausedSrc || '').trim();
+        if (!pausedSrc) return;
+        if (!frame.textContent.includes('Cargando mas clientes')) return;
+        frame.setAttribute('src', pausedSrc);
+        delete frame.dataset.pausedSrc;
+      });
+    };
 
     const applyFilter = () => {
       const query = normalize(searchInput.value);
@@ -174,6 +185,10 @@
         const cardValue = normalize(card.dataset.clientQuery);
         card.classList.toggle('hidden', query.length > 0 && !cardValue.includes(query));
       });
+
+      if (query.length === 0) {
+        restorePausedLazyFrames();
+      }
     };
 
     searchInput.addEventListener('input', applyFilter);
@@ -193,6 +208,25 @@
 
       document.addEventListener('turbo:frame-load', handleFrameLoad);
       searchInput.dataset.frameBound = 'true';
+    }
+
+    if (!window.__clientesSearchLazyGuardBound) {
+      window.__clientesSearchLazyGuardBound = 'true';
+      document.addEventListener('turbo:before-fetch-request', (event) => {
+        const frame = event.target;
+        if (!(frame instanceof Element)) return;
+        if (!frame.id?.startsWith('clientes-')) return;
+
+        const currentSearch = document.getElementById('client-search-input');
+        const activeQuery = normalize(currentSearch?.value || '');
+        if (activeQuery.length === 0) return;
+
+        const src = String(frame.getAttribute('src') || '').trim();
+        if (src) {
+          frame.dataset.pausedSrc = src;
+        }
+        event.preventDefault();
+      });
     }
   });
 </script>
