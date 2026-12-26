@@ -578,6 +578,12 @@ class AccountsController < ApplicationController
           reference: updated_reference,
           amount: updated_amount,
         )
+        sync_sale_payment_from_account_movement!(
+          movement: row,
+          updated_amount: updated_amount,
+          updated_reference: updated_reference,
+          updated_occurred_at: updated_occurred_at,
+        )
       end
     end
 
@@ -1223,6 +1229,103 @@ class AccountsController < ApplicationController
     return nil if match.blank?
 
     [match[1].to_i, match[2].to_i]
+  end
+
+  def sync_sale_payment_from_account_movement!(movement:, updated_amount:, updated_reference:, updated_occurred_at:)
+    sale_sync_context = sale_payment_sync_context_for_movement(movement)
+    return if sale_sync_context.blank?
+
+    sale = current_business.ventas.find_by(id: sale_sync_context[:sale_id])
+    return if sale.blank?
+
+    target_payment = find_sale_payment_for_movement_sync(
+      sale: sale,
+      movement: movement,
+      payment_kind: sale_sync_context[:payment_kind],
+      updated_reference: updated_reference,
+      updated_occurred_at: updated_occurred_at,
+      updated_amount: updated_amount,
+    )
+    return if target_payment.blank?
+
+    payment_method = target_payment.payment_method.to_s
+    next_reference = updated_reference
+    if %w[transfer mobile].include?(payment_method) && next_reference.blank?
+      next_reference = target_payment.reference.to_s.strip
+    end
+
+    amount_original = updated_amount.to_d.round(2)
+    rate = sale.tasa_dolar.to_d
+    amount_usd = if target_payment.currency.to_s == "VES"
+      rate.positive? ? (amount_original / rate).round(2) : 0.to_d
+    else
+      amount_original
+    end
+
+    target_payment.update!(
+      amount_original: amount_original,
+      amount_usd: amount_usd,
+      payment_date: updated_occurred_at.in_time_zone("America/Caracas").to_date,
+      reference: next_reference.presence,
+    )
+  end
+
+  def sale_payment_sync_context_for_movement(movement)
+    description = movement.description.to_s
+    sale_id_match = description.match(/\[VENTA:(\d+)\]/)
+    return nil if sale_id_match.blank?
+
+    payment_kind = if description.match?(/\AIngreso\s+venta\s+#\d+/i)
+      "in"
+    elsif description.match?(/\AVuelto\s+venta\s+#\d+/i)
+      "out"
+    else
+      nil
+    end
+    return nil if payment_kind.blank?
+
+    {
+      sale_id: sale_id_match[1].to_i,
+      payment_kind: payment_kind,
+    }
+  end
+
+  def find_sale_payment_for_movement_sync(sale:, movement:, payment_kind:, updated_reference:, updated_occurred_at:, updated_amount:)
+    scope = sale.venta_payments.where(account_id: movement.account_id, payment_kind: payment_kind)
+    normalized_method = sale_payment_method_from_movement(movement.payment_method)
+    scope = scope.where(payment_method: normalized_method) if normalized_method.present?
+
+    target_date = updated_occurred_at.in_time_zone("America/Caracas").to_date
+    reference = updated_reference.to_s.strip
+
+    if reference.present?
+      by_reference = scope.where(reference: reference).order(updated_at: :desc, id: :desc).first
+      return by_reference if by_reference.present?
+    end
+
+    by_date = scope.where(payment_date: target_date)
+    return by_date.first if by_date.count == 1
+
+    if by_date.exists?
+      exact_amount = by_date.where(amount_original: updated_amount.to_d.round(2)).order(updated_at: :desc, id: :desc).first
+      return exact_amount if exact_amount.present?
+    end
+
+    candidates = scope.order(updated_at: :desc, id: :desc).to_a
+    return candidates.first if candidates.size == 1
+
+    nil
+  end
+
+  def sale_payment_method_from_movement(account_movement_method)
+    case account_movement_method.to_s
+    when "mobile_payment"
+      "mobile"
+    when "transfer"
+      "transfer"
+    else
+      nil
+    end
   end
 
   def movement_occurred_at_label(value)
