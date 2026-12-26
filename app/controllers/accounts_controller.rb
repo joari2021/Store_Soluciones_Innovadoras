@@ -644,13 +644,18 @@ class AccountsController < ApplicationController
       per_page = 100 if per_page < 1
       per_page = [per_page, 200].min
 
-      page_ids = filtered_scope
-                 .order(occurred_at: :desc, id: :desc)
-                 .offset((current_page - 1) * per_page)
-                 .limit(per_page)
-                 .pluck(:id)
+      ordered_scope = filtered_scope.order(occurred_at: :desc, id: :desc)
+      page_rows = ordered_scope
+                  .offset((current_page - 1) * per_page)
+                  .limit(per_page)
+                  .pluck(:id, :updated_at)
 
-      scope_signature = Digest::SHA256.hexdigest(page_ids.join(","))
+      scope_count = filtered_scope.count
+      scope_max_id = filtered_scope.maximum(:id).to_i
+      scope_max_updated_at = filtered_scope.maximum(:updated_at)&.utc&.iso8601(6).to_s
+      page_signature = page_rows.map { |id, updated_at| "#{id}:#{updated_at&.utc&.iso8601(6)}" }.join(",")
+      scope_signature_payload = [scope_count, scope_max_id, scope_max_updated_at, current_page, per_page, page_signature].join("|")
+      scope_signature = Digest::SHA256.hexdigest(scope_signature_payload)
     end
 
     if movement_ids.blank?

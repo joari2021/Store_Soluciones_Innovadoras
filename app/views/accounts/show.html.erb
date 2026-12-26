@@ -639,6 +639,7 @@
         const frameUrl = new URL(`/cuentas/${accountId}`, window.location.origin);
         const query = currentHistoryQuery();
         query.forEach((value, key) => frameUrl.searchParams.set(key, value));
+        frameUrl.searchParams.set('_poll_reload', String(Date.now()));
         if (window.Turbo?.visit) {
           window.Turbo.visit(frameUrl.toString(), { frame: 'account_movements_history' });
         } else {
@@ -801,10 +802,22 @@
         try {
           const response = await fetch(`${statusesEndpoint}?${query.toString()}`, {
             method: 'GET',
+            cache: 'no-store',
             headers: { Accept: 'application/json' },
           });
           const data = await response.json().catch(() => ({}));
           if (!response.ok || !data.success) return;
+
+          const nextLatestMovementId = Number(data.latest_movement_id || 0);
+          let latestMovementAdvanced = false;
+          if (Number.isInteger(nextLatestMovementId) && nextLatestMovementId > 0) {
+            if (!pollingState.lastAutoReloadLatestMovementId) {
+              pollingState.lastAutoReloadLatestMovementId = nextLatestMovementId;
+            } else if (nextLatestMovementId > pollingState.lastAutoReloadLatestMovementId) {
+              latestMovementAdvanced = true;
+              pollingState.lastAutoReloadLatestMovementId = nextLatestMovementId;
+            }
+          }
 
           const nextScopeSignature = String(data.scope_signature || '').trim();
           if (nextScopeSignature) {
@@ -815,6 +828,9 @@
               reloadHistoryFrame();
               return;
             }
+          } else if (latestMovementAdvanced) {
+            reloadHistoryFrame();
+            return;
           }
 
           const balanceLabel = String(data.account_balance_label || '').trim();
