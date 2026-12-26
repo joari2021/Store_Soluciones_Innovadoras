@@ -23,7 +23,7 @@
   <td class="movement-col-method px-5 py-3 text-xs text-slate-600"><%= movement.payment_method.present? ? movement.payment_method_label : '-' %></td>
   <td class="px-5 py-3 text-xs text-slate-600" data-movement-reference-cell="true"><%= movement_reference_value.presence || '-' %></td>
   <td class="px-5 py-3 text-sm text-slate-600"><%= movement_description_value %></td>
-  <td class="px-5 py-3 text-right text-sm font-bold <%= amount_positive ? 'text-emerald-600' : 'text-red-600' %>"><%= amount_positive ? '+' : '-' %><%= format_money(signed_amount.abs, unit: @account.currency_symbol) %></td>
+  <td class="px-5 py-3 text-right text-sm font-bold <%= amount_positive ? 'text-emerald-600' : 'text-red-600' %>" data-movement-amount-cell="true"><%= amount_positive ? '+' : '-' %><%= format_money(signed_amount.abs, unit: @account.currency_symbol) %></td>
   <td class="px-5 py-3 text-right">
     <div class="inline-flex items-center justify-end gap-2">
       <% if can_verify %>
@@ -66,10 +66,12 @@
                 data-current-reference="<%= movement_reference_value %>"
                 data-current-payment-date="<%= movement_occurred_label %>"
                 data-current-amount="<%= (amount_positive ? '+' : '-') + format_money(signed_amount.abs, unit: @account.currency_symbol).to_s %>"
+                data-current-amount-value="<%= movement.amount.to_d.to_s('F') %>"
+                data-current-kind-label="<%= movement.movement_kind_label %>"
                 data-current-description="<%= movement_description_value %>"
-                data-tooltip="Editar hora y referencia"
+                data-tooltip="Editar hora, referencia y monto"
                 data-tooltip-side="left"
-                aria-label="Editar hora y referencia">
+                aria-label="Editar hora, referencia y monto">
           <i data-lucide="pencil-line" class="h-4 w-4"></i>
         </button>
       <% end %>

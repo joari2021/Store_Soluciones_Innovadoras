@@ -521,6 +521,21 @@ class AccountsController < ApplicationController
 
     raw_reference = params[:movement_reference].to_s.strip
     updated_reference = raw_reference.presence
+    raw_amount = params[:movement_amount]
+    updated_amount = @movement.amount.to_d
+    if raw_amount.present?
+      parsed_amount = parse_transfer_decimal(raw_amount)
+      unless parsed_amount.positive?
+        error_message = "Indica un monto valido mayor a 0."
+        if request.format.json?
+          return render json: { error: error_message }, status: :unprocessable_entity
+        end
+
+        return redirect_to edit_movement_time_account_path(@account, movement_id: @movement.id),
+                           alert: error_message
+      end
+      updated_amount = parsed_amount.round(2)
+    end
 
     if @account.account_type == "bank_account" && updated_reference.present? && !valid_bank_reference?(updated_reference)
       error_message = "La referencia debe tener exactamente 4 digitos."
@@ -541,22 +556,30 @@ class AccountsController < ApplicationController
 
     AccountMovement.transaction do
       updated_targets.each do |row|
-        row.update!(occurred_at: updated_occurred_at, reference: updated_reference)
+        row.update!(
+          occurred_at: updated_occurred_at,
+          reference: updated_reference,
+          amount: updated_amount,
+        )
       end
     end
 
     if request.format.json?
+      signed_amount = @movement.movement_kind == "expense" ? -updated_amount : updated_amount
+      signed_label = "#{signed_amount.negative? ? "-" : "+"}#{helpers.format_money(signed_amount.abs, unit: @account.currency_symbol)}"
       return render json: {
                       updated_ids: updated_targets.map(&:id),
                       occurred_at_iso: updated_occurred_at.in_time_zone("America/Caracas").iso8601,
                       occurred_at_label: movement_occurred_at_label(updated_occurred_at),
                       reference_label: updated_reference.presence || "-",
                       reference_digits: updated_reference.to_s.gsub(/\D/, ""),
+                      amount_label: signed_label,
+                      amount_digits: format("%.2f", signed_amount.abs.to_d).gsub(/\D/, ""),
                     }, status: :ok
     end
 
     redirect_to account_path(@account, movement_id: @movement.id),
-                notice: "Hora y referencia del movimiento actualizadas correctamente."
+                notice: "Hora, referencia y monto del movimiento actualizados correctamente."
   rescue ActiveRecord::RecordInvalid => e
     if request.format.json?
       return render json: { error: e.record&.errors&.full_messages&.to_sentence.presence || e.message }, status: :unprocessable_entity
