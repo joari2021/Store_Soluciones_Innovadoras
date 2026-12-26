@@ -555,6 +555,7 @@ class CambioEfectivosController < ApplicationController
           amount: payout_commission_amount,
           description: "Comision de salida por avance Cashea [CAMBIO_EFECTIVO:#{cambio_efectivo.id}]",
           payment_method: "transfer",
+          reference: payout_reference,
           occurred_at: payout_occurred_at,
         )
       end
