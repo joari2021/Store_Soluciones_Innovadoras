@@ -458,11 +458,93 @@ class LossRecoveriesController < ApplicationController
     entries = current_business.loss_recovery_entries
     invoices_total = current_business.recovery_invoices.sum(:total_usd).to_d
     total_excess = entries.sum(:excess_usd).to_d - invoices_total
+    sales_difference = sales_difference_summary
     {
       total_excess_usd: total_excess.round(2),
       total_base_usd: entries.sum(:charged_total_usd).to_d.round(2),
       count: entries.count,
+      undelivered_change_usd: sales_difference[:undelivered_change_usd],
+      shortage_discount_usd: sales_difference[:shortage_discount_usd],
+      net_sales_difference_usd: sales_difference[:net_sales_difference_usd],
     }
+  end
+
+  def sales_difference_summary
+    paid_sales = current_business.ventas.where(status: "paid").select(:id, :total_usd, :base_currency, :tasa_dolar, :notes)
+    return {
+      undelivered_change_usd: 0.to_d,
+      shortage_discount_usd: 0.to_d,
+      net_sales_difference_usd: 0.to_d,
+    } unless paid_sales.exists?
+
+    payments_by_sale = current_business
+      .venta_payments
+      .where(venta_id: paid_sales.select(:id))
+      .group(:venta_id, :payment_kind)
+      .sum(:amount_usd)
+
+    undelivered_change_usd = 0.to_d
+    shortage_discount_usd = 0.to_d
+
+    paid_sales.find_each do |sale|
+      discount_info = checkout_discount_for_summary(sale)
+      discount_amount_usd = discount_info[:amount_usd]
+
+      total_due_usd = (sale.total_usd.to_d - discount_amount_usd).round(2)
+      total_due_usd = 0.to_d if total_due_usd.negative?
+
+      paid_in_usd = payments_by_sale.fetch([sale.id, "in"], 0).to_d.round(2)
+      paid_out_usd = payments_by_sale.fetch([sale.id, "out"], 0).to_d.round(2)
+
+      expected_change_usd = (paid_in_usd - total_due_usd).round(2)
+      expected_change_usd = 0.to_d if expected_change_usd.negative?
+
+      missing_change_usd = (expected_change_usd - paid_out_usd).round(2)
+      missing_change_usd = 0.to_d if missing_change_usd.negative?
+      undelivered_change_usd += missing_change_usd
+
+      if discount_info[:reason] == "exoneracion_de_faltante"
+        shortage_discount_usd += discount_amount_usd
+      end
+    end
+
+    {
+      undelivered_change_usd: undelivered_change_usd.round(2),
+      shortage_discount_usd: shortage_discount_usd.round(2),
+      net_sales_difference_usd: (undelivered_change_usd - shortage_discount_usd).round(2),
+    }
+  end
+
+  def checkout_discount_for_summary(sale)
+    payload = parse_json_notes_payload(sale.notes)
+    raw_discount = payload["checkout_discount"]
+    return { amount_usd: 0.to_d, reason: nil } unless raw_discount.is_a?(Hash)
+
+    amount = parse_decimal(raw_discount["amount"]).to_d.round(2)
+    return { amount_usd: 0.to_d, reason: nil } unless amount.positive?
+
+    currency = raw_discount["currency"].to_s.upcase.presence || sale.base_currency.to_s.upcase
+    rate = sale.tasa_dolar.to_d
+
+    amount_usd = case currency
+                 when "USD"
+                   amount
+                 when "VES"
+                   rate.positive? ? (amount / rate).round(2) : 0.to_d
+                 else
+                   amount
+                 end
+
+    {
+      amount_usd: amount_usd.round(2),
+      reason: raw_discount["reason"].to_s.strip,
+    }
+  end
+
+  def parse_json_notes_payload(raw_notes)
+    JSON.parse(raw_notes.to_s)
+  rescue JSON::ParserError
+    {}
   end
 
   def parse_filter_date(value)

@@ -66,7 +66,96 @@ class LossRecoveriesControllerTest < ActionDispatch::IntegrationTest
     assert_select 'td', text: '3'
   end
 
+  test 'index shows sales difference summary with undelivered change and shortage discounts' do
+    login!(@admin_user, @admin_password)
+
+    create_paid_sale_with_payments!(
+      total_usd: 100,
+      payment_in_usd: 120,
+      payment_out_usd: 0,
+    )
+
+    create_paid_sale_with_payments!(
+      total_usd: 50,
+      payment_in_usd: 45,
+      payment_out_usd: 0,
+      checkout_discount: {
+        amount: 5,
+        currency: 'USD',
+        reason: 'exoneracion_de_faltante',
+      },
+    )
+
+    get loss_recoveries_path
+
+    assert_response :success
+    assert_select 'p', text: /Diferencias en ventas/
+
+    expected_undelivered_change = ApplicationController.helpers.number_to_currency(20, unit: '$ ')
+    expected_shortage_discount = ApplicationController.helpers.number_to_currency(5, unit: '$ ')
+    expected_net = ApplicationController.helpers.number_to_currency(15, unit: '$ ')
+
+    assert_includes @response.body, "Sobrantes: <span class=\"font-semibold\">#{expected_undelivered_change}</span>"
+    assert_includes @response.body, "Faltantes: <span class=\"font-semibold\">#{expected_shortage_discount}</span>"
+    assert_includes @response.body, "Total: #{expected_net}"
+  end
+
   private
+
+  def create_paid_sale_with_payments!(total_usd:, payment_in_usd:, payment_out_usd:, checkout_discount: nil)
+    variation = @source_producto.product_variations.order(:id).first
+    notes_payload = {}
+    if checkout_discount.present?
+      notes_payload['checkout_discount'] = {
+        'amount' => checkout_discount[:amount].to_d.round(2).to_f,
+        'currency' => checkout_discount[:currency].to_s,
+        'reason' => checkout_discount[:reason].to_s,
+      }
+    end
+
+    sale = @business.ventas.create!(
+      status: 'paid',
+      base_currency: 'USD',
+      tasa_dolar: 40,
+      vat_mode: 'none',
+      vat_rate: 0.16,
+      notes: notes_payload.to_json,
+    )
+
+    sale.venta_items.create!(
+      producto: @source_producto,
+      product_variation: variation,
+      product_name: @source_producto.descripcion,
+      variation_name: variation.description.to_s,
+      quantity: 1,
+      unit_price_usd: total_usd.to_d.round(2),
+      subtotal_usd: total_usd.to_d.round(2),
+      unit_price_base_amount: total_usd.to_d.round(2),
+      unit_price_base_currency: 'USD',
+      exento: false,
+    )
+    sale.save!
+
+    sale.venta_payments.create!(
+      payment_method: 'cash',
+      amount_usd: payment_in_usd.to_d.round(2),
+      amount_original: payment_in_usd.to_d.round(2),
+      currency: 'USD',
+      payment_kind: 'in',
+    )
+
+    if payment_out_usd.to_d.positive?
+      sale.venta_payments.create!(
+        payment_method: 'cash',
+        amount_usd: payment_out_usd.to_d.round(2),
+        amount_original: payment_out_usd.to_d.round(2),
+        currency: 'USD',
+        payment_kind: 'out',
+      )
+    end
+
+    sale
+  end
 
   def create_producto_with_stock!(descripcion:, quantity:)
     producto = @business.productos.create!(
