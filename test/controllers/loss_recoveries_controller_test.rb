@@ -100,9 +100,32 @@ class LossRecoveriesControllerTest < ActionDispatch::IntegrationTest
     assert_includes @response.body, "Total: #{expected_net}"
   end
 
+  test 'index excludes invisible recovery excess from undelivered change summary' do
+    login!(@admin_user, @admin_password)
+
+    create_paid_sale_with_payments!(
+      total_usd: 110,
+      payment_in_usd: 120,
+      payment_out_usd: 0,
+      loss_recovery: {
+        applied: true,
+        excess_usd: 10,
+      },
+    )
+
+    get loss_recoveries_path
+
+    assert_response :success
+    expected_undelivered_change = ApplicationController.helpers.number_to_currency(0, unit: '$ ')
+    expected_net = ApplicationController.helpers.number_to_currency(0, unit: '$ ')
+
+    assert_includes @response.body, "Sobrantes: <span class=\"font-semibold\">#{expected_undelivered_change}</span>"
+    assert_includes @response.body, "Total: #{expected_net}"
+  end
+
   private
 
-  def create_paid_sale_with_payments!(total_usd:, payment_in_usd:, payment_out_usd:, checkout_discount: nil)
+  def create_paid_sale_with_payments!(total_usd:, payment_in_usd:, payment_out_usd:, checkout_discount: nil, loss_recovery: nil)
     variation = @source_producto.product_variations.order(:id).first
     notes_payload = {}
     if checkout_discount.present?
@@ -110,6 +133,12 @@ class LossRecoveriesControllerTest < ActionDispatch::IntegrationTest
         'amount' => checkout_discount[:amount].to_d.round(2).to_f,
         'currency' => checkout_discount[:currency].to_s,
         'reason' => checkout_discount[:reason].to_s,
+      }
+    end
+    if loss_recovery.present?
+      notes_payload['loss_recovery'] = {
+        'applied' => ActiveModel::Type::Boolean.new.cast(loss_recovery[:applied]),
+        'excess_usd' => loss_recovery[:excess_usd].to_d.round(2).to_f,
       }
     end
 

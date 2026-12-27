@@ -487,7 +487,8 @@ class LossRecoveriesController < ApplicationController
     shortage_discount_usd = 0.to_d
 
     paid_sales.find_each do |sale|
-      discount_info = checkout_discount_for_summary(sale)
+      notes_payload = parse_json_notes_payload(sale.notes)
+      discount_info = checkout_discount_for_summary(sale, notes_payload: notes_payload)
       discount_amount_usd = discount_info[:amount_usd]
 
       total_due_usd = (sale.total_usd.to_d - discount_amount_usd).round(2)
@@ -500,6 +501,8 @@ class LossRecoveriesController < ApplicationController
       expected_change_usd = 0.to_d if expected_change_usd.negative?
 
       missing_change_usd = (expected_change_usd - paid_out_usd).round(2)
+      recovery_excess_usd = loss_recovery_excess_for_summary(notes_payload)
+      missing_change_usd = (missing_change_usd - recovery_excess_usd).round(2)
       missing_change_usd = 0.to_d if missing_change_usd.negative?
       undelivered_change_usd += missing_change_usd
 
@@ -515,9 +518,8 @@ class LossRecoveriesController < ApplicationController
     }
   end
 
-  def checkout_discount_for_summary(sale)
-    payload = parse_json_notes_payload(sale.notes)
-    raw_discount = payload["checkout_discount"]
+  def checkout_discount_for_summary(sale, notes_payload:)
+    raw_discount = notes_payload["checkout_discount"]
     return { amount_usd: 0.to_d, reason: nil } unless raw_discount.is_a?(Hash)
 
     amount = parse_decimal(raw_discount["amount"]).to_d.round(2)
@@ -539,6 +541,17 @@ class LossRecoveriesController < ApplicationController
       amount_usd: amount_usd.round(2),
       reason: raw_discount["reason"].to_s.strip,
     }
+  end
+
+  def loss_recovery_excess_for_summary(notes_payload)
+    raw_loss_recovery = notes_payload["loss_recovery"]
+    return 0.to_d unless raw_loss_recovery.is_a?(Hash)
+    return 0.to_d unless ActiveModel::Type::Boolean.new.cast(raw_loss_recovery["applied"])
+
+    excess_usd = parse_decimal(raw_loss_recovery["excess_usd"]).to_d.round(2)
+    return 0.to_d unless excess_usd.positive?
+
+    excess_usd
   end
 
   def parse_json_notes_payload(raw_notes)
