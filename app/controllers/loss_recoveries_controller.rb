@@ -470,16 +470,17 @@ class LossRecoveriesController < ApplicationController
   end
 
   def sales_difference_summary
-    paid_sales = current_business.ventas.where(status: "paid").select(:id, :total_usd, :base_currency, :tasa_dolar, :notes)
+    paid_sales_scope = current_business.ventas.where(status: "paid")
+    paid_sales = paid_sales_scope.select(:id, :total_usd, :base_currency, :tasa_dolar, :notes)
     return {
       undelivered_change_usd: 0.to_d,
       shortage_discount_usd: 0.to_d,
       net_sales_difference_usd: 0.to_d,
-    } unless paid_sales.exists?
+    } unless paid_sales_scope.exists?
 
     payments_by_sale = current_business
       .venta_payments
-      .where(venta_id: paid_sales.select(:id))
+      .where(venta_id: paid_sales_scope.select(:id))
       .group(:venta_id, :payment_kind)
       .sum(:amount_usd)
 
