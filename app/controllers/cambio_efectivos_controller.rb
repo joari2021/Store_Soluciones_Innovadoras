@@ -797,9 +797,7 @@ class CambioEfectivosController < ApplicationController
     return if rows.empty?
 
     cashea_cliente = cashea_receivable_cliente!
-    group_token = if Debt.column_names.include?("group_token")
-      generated_debt_group_token
-    end
+    group_token = cashea_receivable_group_token_for_advances(cashea_cliente)
 
     rows.each_with_index do |installment, index|
       amount = installment[:amount_usd].to_d.round(2)
@@ -837,6 +835,29 @@ class CambioEfectivosController < ApplicationController
 
   def generated_debt_group_token
     "CASHEA_ADV_#{SecureRandom.hex(10).upcase}"
+  end
+
+  def cashea_receivable_group_token_for_advances(cashea_cliente)
+    return nil unless Debt.column_names.include?("group_token")
+
+    active_rows = current_business
+      .debts
+      .where(debt_kind: "receivable", cliente_id: cashea_cliente.id, currency: "USD")
+      .where.not(group_token: [nil, ""])
+      .includes(:debt_payments)
+      .to_a
+      .select { |debt| debt.balance.to_d > 0.01.to_d }
+
+    if active_rows.any?
+      grouped = active_rows.group_by { |debt| debt.group_token.to_s.strip }
+      selected = grouped.max_by do |_token, debts|
+        debts.map { |debt| debt.issued_on || debt.created_at&.to_date || Date.new(1970, 1, 1) }.max
+      end
+      selected_token = selected&.first.to_s.strip
+      return selected_token if selected_token.present?
+    end
+
+    generated_debt_group_token
   end
 
   def destroy_related_cashea_advance_records!(cambio_efectivo)
