@@ -39,6 +39,7 @@ namespace :cashea do
         .order(occurred_at: :asc, created_at: :asc, id: :asc)
 
       recovered_count = 0
+      relinked_count = 0
       skipped_count = 0
 
       movements_scope.find_each do |movement|
@@ -105,7 +106,47 @@ namespace :cashea do
         puts "[SKIP][business=#{business.id}] movimiento #{movement.id}: #{e.record.errors.full_messages.to_sentence}"
       end
 
-      puts "[business=#{business.id}] recuperados=#{recovered_count} omitidos=#{skipped_count}"
+      DebtPayment
+        .joins(:debt)
+        .where(debts: { business_id: business.id })
+        .find_each do |payment|
+          movement = AccountMovement
+            .joins(:account)
+            .where(accounts: { business_id: business.id })
+            .where("account_movements.description ILIKE ?", "%[DP:#{payment.id}]%")
+            .order(id: :desc)
+            .first
+          next if movement.blank?
+
+          description = movement.description.to_s
+          tagged_debt_id = description[/\[DEBT:(\d+)\]/i, 1].to_i
+          tagged_debt = tagged_debt_id.positive? ? business.debts.find_by(id: tagged_debt_id) : nil
+          tagged_is_cashea = tagged_debt.present? &&
+                             tagged_debt.debt_kind.to_s == "receivable" &&
+                             cashea_client_ids.include?(tagged_debt.cliente_id.to_i)
+          movement_mentions_cashea = description.downcase.include?("cashea")
+          next unless tagged_is_cashea || movement_mentions_cashea
+
+          current_debt = payment.debt
+          current_is_cashea = current_debt.present? &&
+                              current_debt.debt_kind.to_s == "receivable" &&
+                              cashea_client_ids.include?(current_debt.cliente_id.to_i)
+          next if current_is_cashea
+
+          target_pool = active_target_debts.select do |debt|
+            debt.currency.to_s.upcase == current_debt&.currency.to_s.upcase
+          end
+          target_debt = pick_first_with_balance(target_pool.presence || active_target_debts)
+          next if target_debt.blank?
+
+          payment.update!(debt: target_debt) if apply
+          relinked_count += 1
+        rescue ActiveRecord::RecordInvalid => e
+          skipped_count += 1
+          puts "[SKIP][business=#{business.id}] dp #{payment.id}: #{e.record.errors.full_messages.to_sentence}"
+        end
+
+      puts "[business=#{business.id}] recuperados=#{recovered_count} reubicados=#{relinked_count} omitidos=#{skipped_count}"
     end
   end
 
