@@ -1673,13 +1673,22 @@
                   const financiamientoComisionFinanciamiento = parseAmount(statsButton.dataset.financiamientoComisionFinanciamiento);
                   const financiamientoTotalPagarCashea = parseAmount(statsButton.dataset.financiamientoTotalPagarCashea);
 
+                  const avancesTotalVentasCotidiana = parseAmount(statsButton.dataset.avancesTotalVentasCotidiana);
+                  const avancesTotalVentasPrincipal = parseAmount(statsButton.dataset.avancesTotalVentasPrincipal);
+                  const avancesServicioTecnologico = parseAmount(statsButton.dataset.avancesServicioTecnologico);
+                  const avancesTotalFinanciadoCotidiana = parseAmount(statsButton.dataset.avancesTotalFinanciadoCotidiana);
+                  const avancesTotalFinanciadoPrincipal = parseAmount(statsButton.dataset.avancesTotalFinanciadoPrincipal);
+                  const avancesComisionFinanciamiento = parseAmount(statsButton.dataset.avancesComisionFinanciamiento);
+                  const avancesTotalPagarCashea = parseAmount(statsButton.dataset.avancesTotalPagarCashea);
+
                   const liquidezRestanteNegocio = parseAmount(statsButton.dataset.liquidezRestanteNegocio);
 
-                  const rowHtml = ({ label, ventas, financiamiento, rowClass = "", cellClass = "" }) => `
+                  const rowHtml = ({ label, ventas, financiamiento, avances, rowClass = "", cellClass = "" }) => `
                     <tr class="${rowClass}">
                       <td class="py-2 pr-4 font-semibold">${label}</td>
                       <td class="py-2 pr-5 text-right ${cellClass}">${formatUsd(financiamiento)}</td>
                       <td class="py-2 pl-5 text-right border-l-2 border-cyan-200 ${cellClass}">${formatUsd(ventas)}</td>
+                      <td class="py-2 pl-5 text-right border-l-2 border-cyan-200 ${cellClass}">${formatUsd(avances)}</td>
                     </tr>
                   `;
 
@@ -1694,6 +1703,7 @@
                                 <th class="py-2 pr-4 text-left">Concepto</th>
                                 <th class="py-2 pr-5 text-right">Financiamiento</th>
                                 <th class="py-2 pl-5 text-right border-l-2 border-cyan-200">Ventas</th>
+                                <th class="py-2 pl-5 text-right border-l-2 border-cyan-200">Avances</th>
                               </tr>
                             </thead>
                             <tbody>
@@ -1701,65 +1711,72 @@
                                 label: "Total ventas linea cotidiana",
                                 ventas: ventasTotalVentasCotidiana,
                                 financiamiento: financiamientoTotalVentasCotidiana,
+                                avances: avancesTotalVentasCotidiana,
                                 rowClass: "border-b border-slate-200",
                               })}
                               ${rowHtml({
                                 label: "Total ventas linea principal",
                                 ventas: ventasTotalVentasPrincipal,
                                 financiamiento: financiamientoTotalVentasPrincipal,
+                                avances: avancesTotalVentasPrincipal,
                                 rowClass: "border-b border-slate-200",
                               })}
                               <tr>
-                                <td colspan="3" class="py-1"></td>
+                                <td colspan="4" class="py-1"></td>
                               </tr>
                               ${rowHtml({
                                 label: "Servicio tecnologico",
                                 ventas: ventasServicioTecnologico,
                                 financiamiento: financiamientoServicioTecnologico,
+                                avances: avancesServicioTecnologico,
                                 rowClass: "border border-amber-200 bg-amber-50",
                                 cellClass: "font-bold text-amber-800",
                               })}
                               <tr>
-                                <td colspan="3" class="py-2"></td>
+                                <td colspan="4" class="py-2"></td>
                               </tr>
                               ${rowHtml({
                                 label: "Total financiado linea cotidiana",
                                 ventas: ventasTotalFinanciadoCotidiana,
                                 financiamiento: financiamientoTotalFinanciadoCotidiana,
+                                avances: avancesTotalFinanciadoCotidiana,
                                 rowClass: "border-b border-slate-200",
                               })}
                               ${rowHtml({
                                 label: "Total financiado linea principal",
                                 ventas: ventasTotalFinanciadoPrincipal,
                                 financiamiento: financiamientoTotalFinanciadoPrincipal,
+                                avances: avancesTotalFinanciadoPrincipal,
                                 rowClass: "border-b border-slate-200",
                               })}
                               <tr>
-                                <td colspan="3" class="py-1"></td>
+                                <td colspan="4" class="py-1"></td>
                               </tr>
                               ${rowHtml({
                                 label: "Comision de financiamiento",
                                 ventas: ventasComisionFinanciamiento,
                                 financiamiento: financiamientoComisionFinanciamiento,
+                                avances: avancesComisionFinanciamiento,
                                 rowClass: "border border-sky-200 bg-sky-50",
                                 cellClass: "font-bold text-sky-800",
                               })}
                               <tr>
-                                <td colspan="3" class="py-2"></td>
+                                <td colspan="4" class="py-2"></td>
                               </tr>
                               ${rowHtml({
                                 label: "Total a pagar a Cashea",
                                 ventas: ventasTotalPagarCashea,
                                 financiamiento: financiamientoTotalPagarCashea,
+                                avances: avancesTotalPagarCashea,
                                 rowClass: "border border-emerald-300 bg-emerald-100",
                                 cellClass: "font-extrabold text-emerald-900",
                               })}
                               <tr>
-                                <td colspan="3" class="py-1"></td>
+                                <td colspan="4" class="py-1"></td>
                               </tr>
                               <tr class="border border-violet-200 bg-violet-50">
                                 <td class="py-2 pr-4 font-bold text-violet-800">Liquidez restante de Negocio</td>
-                                <td colspan="2" class="py-2 text-right font-bold text-violet-800">${formatUsd(liquidezRestanteNegocio)}</td>
+                                <td colspan="3" class="py-2 text-right font-bold text-violet-800">${formatUsd(liquidezRestanteNegocio)}</td>
                               </tr>
                             </tbody>
                           </table>
@@ -1787,6 +1804,13 @@
                       `Financiamiento - Total financiado linea principal: ${formatUsd(financiamientoTotalFinanciadoPrincipal)}`,
                       `Financiamiento - Comision de financiamiento: ${formatUsd(financiamientoComisionFinanciamiento)}`,
                       `Financiamiento - Total a pagar a Cashea: ${formatUsd(financiamientoTotalPagarCashea)}`,
+                      `Avances - Total ventas linea cotidiana: ${formatUsd(avancesTotalVentasCotidiana)}`,
+                      `Avances - Total ventas linea principal: ${formatUsd(avancesTotalVentasPrincipal)}`,
+                      `Avances - Servicio tecnologico: ${formatUsd(avancesServicioTecnologico)}`,
+                      `Avances - Total financiado linea cotidiana: ${formatUsd(avancesTotalFinanciadoCotidiana)}`,
+                      `Avances - Total financiado linea principal: ${formatUsd(avancesTotalFinanciadoPrincipal)}`,
+                      `Avances - Comision de financiamiento: ${formatUsd(avancesComisionFinanciamiento)}`,
+                      `Avances - Total a pagar a Cashea: ${formatUsd(avancesTotalPagarCashea)}`,
                       `Liquidez restante de Negocio: ${formatUsd(liquidezRestanteNegocio)}`,
                     ].join("\n"));
                   }

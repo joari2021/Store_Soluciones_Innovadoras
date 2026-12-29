@@ -19,8 +19,13 @@
          financing_sales_total_principal_usd_bcv: 0.to_d,
          financing_financed_total_cotidiana_usd_bcv: 0.to_d,
          financing_financed_total_principal_usd_bcv: 0.to_d,
+         advances_sales_total_cotidiana_usd_bcv: 0.to_d,
+         advances_sales_total_principal_usd_bcv: 0.to_d,
+         advances_financed_total_cotidiana_usd_bcv: 0.to_d,
+         advances_financed_total_principal_usd_bcv: 0.to_d,
          sale_ids: {},
-         financing_ids: {}
+         financing_ids: {},
+         advance_ids: {}
        } %>
     <% weekly_summaries[week_key][:debt_total_usd_bcv] += weekly_row[:amount_usd_bcv].to_d %>
     <% source_sale_id = weekly_row[:source_sale_id] %>
@@ -47,6 +52,24 @@
           <% weekly_summaries[week_key][:financing_sales_total_cotidiana_usd_bcv] += initial_ficticia %>
         <% elsif financing_line_mode == 'principal' %>
           <% weekly_summaries[week_key][:financing_sales_total_principal_usd_bcv] += initial_ficticia %>
+        <% end %>
+      <% end %>
+      <% advance_operation_id = weekly_row[:cashea_advance_operation_id] %>
+      <% advance_line_mode = weekly_row[:cashea_advance_line_mode].to_s %>
+      <% if advance_operation_id.present? && %w[cotidiana principal].include?(advance_line_mode) %>
+        <% if advance_line_mode == 'cotidiana' %>
+          <% weekly_summaries[week_key][:advances_financed_total_cotidiana_usd_bcv] += weekly_row[:amount_usd_bcv].to_d %>
+        <% elsif advance_line_mode == 'principal' %>
+          <% weekly_summaries[week_key][:advances_financed_total_principal_usd_bcv] += weekly_row[:amount_usd_bcv].to_d %>
+        <% end %>
+        <% unless weekly_summaries[week_key][:advance_ids].key?(advance_operation_id) %>
+          <% weekly_summaries[week_key][:advance_ids][advance_operation_id] = true %>
+          <% advance_total_usd = weekly_row[:cashea_advance_total_usd].to_d %>
+          <% if advance_line_mode == 'cotidiana' %>
+            <% weekly_summaries[week_key][:advances_sales_total_cotidiana_usd_bcv] += advance_total_usd %>
+          <% elsif advance_line_mode == 'principal' %>
+            <% weekly_summaries[week_key][:advances_sales_total_principal_usd_bcv] += advance_total_usd %>
+          <% end %>
         <% end %>
       <% end %>
     <% end %>
@@ -210,9 +233,19 @@
       <% financiamiento_servicio_tecnologico = (financiamiento_servicio_base * 1.16).round(2) %>
       <% financiamiento_comision_financiamiento = ((financiamiento_total_financiado_principal * 0.04) + (financiamiento_total_financiado_cotidiana * 0.02)).round(2) %>
       <% financiamiento_total_pagar_cashea = (financiamiento_servicio_tecnologico + financiamiento_comision_financiamiento).round(2) %>
+      <% avances_total_ventas_cotidiana = summary[:advances_sales_total_cotidiana_usd_bcv].to_d.round(2) %>
+      <% avances_total_ventas_principal = summary[:advances_sales_total_principal_usd_bcv].to_d.round(2) %>
+      <% avances_total_financiado_cotidiana = summary[:advances_financed_total_cotidiana_usd_bcv].to_d.round(2) %>
+      <% avances_total_financiado_principal = summary[:advances_financed_total_principal_usd_bcv].to_d.round(2) %>
+      <% avances_servicio_base = ((avances_total_ventas_principal * 0.05) + (avances_total_ventas_cotidiana * 0.03)).round(2) %>
+      <% avances_servicio_tecnologico = (avances_servicio_base * 1.16).round(2) %>
+      <% avances_comision_financiamiento = ((avances_total_financiado_principal * 0.04) + (avances_total_financiado_cotidiana * 0.02)).round(2) %>
+      <% avances_total_pagar_cashea = (avances_servicio_tecnologico + avances_comision_financiamiento).round(2) %>
       <% liquidez_restante_negocio = (
-           (ventas_total_financiado_cotidiana + ventas_total_financiado_principal + financiamiento_total_financiado_cotidiana + financiamiento_total_financiado_principal) -
-           (ventas_total_pagar_cashea + financiamiento_total_pagar_cashea)
+           (ventas_total_financiado_cotidiana + ventas_total_financiado_principal +
+            financiamiento_total_financiado_cotidiana + financiamiento_total_financiado_principal +
+            avances_total_financiado_cotidiana + avances_total_financiado_principal) -
+           (ventas_total_pagar_cashea + financiamiento_total_pagar_cashea + avances_total_pagar_cashea)
          ).round(2) %>
       <% week_label = "#{summary[:week_start]&.strftime('%d/%m/%Y')} al #{summary[:week_end]&.strftime('%d/%m/%Y')}" %>
       <tr class="bg-slate-50/70" data-weekly-summary-row="true">
@@ -245,6 +278,13 @@
               data-financiamiento-total-financiado-principal="<%= financiamiento_total_financiado_principal.to_s('F') %>"
               data-financiamiento-comision-financiamiento="<%= financiamiento_comision_financiamiento.to_s('F') %>"
               data-financiamiento-total-pagar-cashea="<%= financiamiento_total_pagar_cashea.to_s('F') %>"
+              data-avances-total-ventas-cotidiana="<%= avances_total_ventas_cotidiana.to_s('F') %>"
+              data-avances-total-ventas-principal="<%= avances_total_ventas_principal.to_s('F') %>"
+              data-avances-servicio-tecnologico="<%= avances_servicio_tecnologico.to_s('F') %>"
+              data-avances-total-financiado-cotidiana="<%= avances_total_financiado_cotidiana.to_s('F') %>"
+              data-avances-total-financiado-principal="<%= avances_total_financiado_principal.to_s('F') %>"
+              data-avances-comision-financiamiento="<%= avances_comision_financiamiento.to_s('F') %>"
+              data-avances-total-pagar-cashea="<%= avances_total_pagar_cashea.to_s('F') %>"
               data-liquidez-restante-negocio="<%= liquidez_restante_negocio.to_s('F') %>"
             >
               Datos Estadisticos de Cashea

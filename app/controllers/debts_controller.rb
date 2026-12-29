@@ -2839,6 +2839,12 @@ class DebtsController < ApplicationController
       financing_records_by_id = current_business.cashea_user_financings.where(id: financing_ids).index_by(&:id)
     end
 
+    cashea_advance_by_id = {}
+    if weekly_summary_enabled
+      cashea_advance_ids = debts_for_rows.filter_map { |debt| cashea_advance_operation_id_for_debt(debt) }.uniq
+      cashea_advance_by_id = current_business.cambio_efectivos.where(id: cashea_advance_ids).index_by(&:id)
+    end
+
     debts_for_rows.map do |debt|
       loan_movement = original_loan_account_movement_for_debt(debt)
       loan_account = loan_movement&.account
@@ -2849,6 +2855,10 @@ class DebtsController < ApplicationController
       financing_record = financing_records_by_id[financing_id]
       financing_line_mode = financing_record&.line_mode.to_s.strip.downcase
       financing_line_mode = cashea_user_financing_line_for_debt(debt) if financing_line_mode.blank?
+      cashea_advance_operation_id = cashea_advance_operation_id_for_debt(debt)
+      cashea_advance = cashea_advance_by_id[cashea_advance_operation_id]
+      cashea_advance_line_mode = cashea_advance_line_for_record(cashea_advance)
+      cashea_advance_total_usd = cashea_advance_total_usd_for_record(cashea_advance)
       allocation = if group_is_usdt
                      effective_native_allocations.fetch(debt.id)
                    else
@@ -2877,6 +2887,9 @@ class DebtsController < ApplicationController
         cashea_user_financing_id: financing_id,
         cashea_user_financing_line_mode: financing_line_mode,
         cashea_user_financing_initial_ficticia_usd: financing_record&.initial_ficticia_usd.to_d,
+        cashea_advance_operation_id: cashea_advance_operation_id,
+        cashea_advance_line_mode: cashea_advance_line_mode,
+        cashea_advance_total_usd: cashea_advance_total_usd.to_d,
         status: row_status,
         loan_enabled: loan_movement.present?,
         loan_account_id: loan_movement&.account_id,
@@ -2958,6 +2971,35 @@ class DebtsController < ApplicationController
     return 'cotidiana' if description.include?('linea cotidiana')
 
     nil
+  end
+
+  def cashea_advance_operation_id_for_debt(debt)
+    description = debt.description.to_s
+    return nil unless description.include?('[CASHEA_ADVANCE]')
+
+    id = description[/\[CAMBIO_EFECTIVO:(\d+)\]/, 1].to_i
+    id.positive? ? id : nil
+  end
+
+  def cashea_advance_line_for_record(cambio_efectivo)
+    details = cambio_efectivo&.payment_details
+    return nil unless details.is_a?(Hash)
+
+    cashea_details = details['cashea'] || details[:cashea]
+    return nil unless cashea_details.is_a?(Hash)
+
+    line = (cashea_details['line'] || cashea_details[:line]).to_s.strip.downcase
+    %w[cotidiana principal].include?(line) ? line : nil
+  end
+
+  def cashea_advance_total_usd_for_record(cambio_efectivo)
+    details = cambio_efectivo&.payment_details
+    return 0.to_d unless details.is_a?(Hash)
+
+    cashea_details = details['cashea'] || details[:cashea]
+    return 0.to_d unless cashea_details.is_a?(Hash)
+
+    (cashea_details['total_usd'] || cashea_details[:total_usd]).to_d.round(2)
   end
 
   def group_overpayment_totals(payments, total_usd_amount:)
