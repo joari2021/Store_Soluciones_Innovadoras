@@ -4557,6 +4557,7 @@
                 <div>
                   <label class="text-xs font-semibold uppercase tracking-wide text-slate-500">Fecha de salida</label>
                   <input type="text" autocomplete="off" data-cashea-advance-payout-date class="js-materialize-datepicker materialize-datepicker-input mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-700" placeholder="dd-mm-aaaa" />
+                  <p data-cashea-advance-bcv-hint class="mt-1 text-[11px] font-semibold text-slate-500">Tasa BCV usada: Bs ${formatNumber(bcvRate, 2)}</p>
                 </div>
                 <div data-cashea-advance-reference-wrap class="hidden">
                   <label class="text-xs font-semibold uppercase tracking-wide text-slate-500">Referencia (4 digitos)</label>
@@ -4571,6 +4572,8 @@
             </div>
           </div>
         `;
+
+        let advanceBcvRate = bcvRate;
 
         const modalResult = await window.Swal.fire({
           title: 'Avance Cashea',
@@ -4602,10 +4605,12 @@
             const totalUsdLabel = dialog.querySelector('[data-cashea-advance-total-usd]');
             const payoutAmountInput = dialog.querySelector('[data-cashea-advance-payout-amount]');
             const payoutAccountSelect = dialog.querySelector('[data-cashea-advance-payout-account]');
+            const payoutDateInput = dialog.querySelector('[data-cashea-advance-payout-date]');
             const referenceWrap = dialog.querySelector('[data-cashea-advance-reference-wrap]');
             const commissionWrap = dialog.querySelector('[data-cashea-advance-commission-wrap]');
             const commissionCheckbox = dialog.querySelector('[data-cashea-advance-include-commission]');
             const commissionPreview = dialog.querySelector('[data-cashea-advance-commission-preview]');
+            const bcvHint = dialog.querySelector('[data-cashea-advance-bcv-hint]');
 
             const selectedPayoutAccount = () => payoutAccounts.find((account) => String(account.id) === String(payoutAccountSelect?.value || ''));
             const isBankPayout = () => String(selectedPayoutAccount()?.account_type || '').toLowerCase() === 'bank_account';
@@ -4616,7 +4621,7 @@
               const total = roundTo(amount + ((amount * percent) / 100), 2);
               setMoneyInputValue(totalInput, total, 'Bs');
               if (totalUsdLabel) {
-                const totalUsd = bcvRate > 0 ? roundTo(total / bcvRate, 2) : 0;
+                const totalUsd = advanceBcvRate > 0 ? roundTo(total / advanceBcvRate, 2) : 0;
                 totalUsdLabel.textContent = `$ ${formatNumber(totalUsd, 2)}`;
               }
               if (payoutAmountInput) {
@@ -4626,16 +4631,56 @@
 
             const syncFromBs = () => {
               const amountBs = roundTo(parseMoneyInput(amountInput), 2);
-              const amountUsd = bcvRate > 0 ? roundTo(amountBs / bcvRate, 2) : 0;
+              const amountUsd = advanceBcvRate > 0 ? roundTo(amountBs / advanceBcvRate, 2) : 0;
               if (amountUsdInput) setMoneyInputValue(amountUsdInput, amountUsd, '$');
               recalcTotal();
             };
 
             const syncFromUsd = () => {
               const amountUsd = roundTo(parseMoneyInput(amountUsdInput), 2);
-              const amountBs = bcvRate > 0 ? roundTo(amountUsd * bcvRate, 2) : 0;
+              const amountBs = advanceBcvRate > 0 ? roundTo(amountUsd * advanceBcvRate, 2) : 0;
               setMoneyInputValue(amountInput, amountBs, 'Bs');
               recalcTotal();
+            };
+
+            const updateBcvHint = (message, isError = false) => {
+              if (!bcvHint) return;
+              bcvHint.textContent = message;
+              bcvHint.classList.toggle('text-rose-600', isError);
+              bcvHint.classList.toggle('text-slate-500', !isError);
+            };
+
+            const refreshRateForPayoutDate = async () => {
+              const isoDate = normalizeCasheaDueDateForAdvance(payoutDateInput?.value);
+              if (!isoDate) {
+                advanceBcvRate = bcvRate;
+                updateBcvHint(`Tasa BCV usada: Bs ${formatNumber(advanceBcvRate, 2)}`);
+                syncFromBs();
+                return;
+              }
+
+              try {
+                const response = await fetch(`/tasa_cambios/bcv_por_fecha?fecha=${encodeURIComponent(isoDate)}`, {
+                  headers: { Accept: 'application/json' },
+                  credentials: 'same-origin',
+                });
+                const data = await response.json().catch(() => ({}));
+                const rateValue = Number(data?.valor || 0);
+                if (!response.ok || !(rateValue > 0)) {
+                  advanceBcvRate = 0;
+                  updateBcvHint('No hay tasa BCV registrada para la fecha de salida seleccionada.', true);
+                  syncFromBs();
+                  return;
+                }
+
+                advanceBcvRate = rateValue;
+                updateBcvHint(`Tasa BCV usada (${isoDate}): Bs ${formatNumber(advanceBcvRate, 2)}`);
+                syncFromBs();
+              } catch (_error) {
+                advanceBcvRate = 0;
+                updateBcvHint('No se pudo consultar la tasa BCV para la fecha de salida.', true);
+                syncFromBs();
+              }
             };
 
             const togglePayoutFields = () => {
@@ -4666,9 +4711,12 @@
             percentInput?.addEventListener('input', recalcTotal);
             payoutAccountSelect?.addEventListener('change', togglePayoutFields);
             commissionCheckbox?.addEventListener('change', togglePayoutFields);
+            payoutDateInput?.addEventListener('change', () => { refreshRateForPayoutDate(); });
+            payoutDateInput?.addEventListener('blur', () => { refreshRateForPayoutDate(); });
 
             syncFromBs();
             togglePayoutFields();
+            refreshRateForPayoutDate();
           },
           preConfirm: () => {
             const dialog = window.Swal.getHtmlContainer();
@@ -4686,7 +4734,6 @@
             const amountBs = roundTo(parseMoneyInput(amountInput), 2);
             const commissionPercent = roundTo(parseMoneyInput(percentInput), 2);
             const totalBs = roundTo(parseMoneyInput(totalInput), 2);
-            const totalUsd = bcvRate > 0 ? roundTo(totalBs / bcvRate, 2) : 0;
             const payoutAmountBs = roundTo(parseMoneyInput(payoutAmountInput), 2);
             const payoutDate = String(payoutDateInput?.value || '').trim();
             const payoutAccountId = String(payoutAccountSelect?.value || '').trim();
@@ -4694,6 +4741,9 @@
             const isBank = String(payoutAccount?.account_type || '').toLowerCase() === 'bank_account';
             const payoutReference = String(payoutReferenceInput?.value || '').trim();
             const includePayoutCommission = Boolean(includeCommissionInput?.checked) && isBank;
+            const payoutDateIso = normalizeCasheaDueDateForAdvance(payoutDate);
+            const effectiveBcvRate = (typeof advanceBcvRate === 'number' && Number.isFinite(advanceBcvRate)) ? advanceBcvRate : 0;
+            const totalUsd = effectiveBcvRate > 0 ? roundTo(totalBs / effectiveBcvRate, 2) : 0;
 
             if (!(amountBs > 0)) {
               window.Swal.showValidationMessage('Debes indicar el monto a entregar.');
@@ -4707,6 +4757,14 @@
               window.Swal.showValidationMessage('Debes indicar un monto total a cobrar valido.');
               return null;
             }
+            if (!payoutDateIso) {
+              window.Swal.showValidationMessage('Debes indicar la fecha del pago de salida.');
+              return null;
+            }
+            if (!(effectiveBcvRate > 0)) {
+              window.Swal.showValidationMessage('No hay tasa BCV registrada para la fecha de salida seleccionada.');
+              return null;
+            }
             if (!(totalUsd > 15)) {
               window.Swal.showValidationMessage('El total a cobrar debe superar $15 para continuar.');
               return null;
@@ -4717,10 +4775,6 @@
             }
             if (!(payoutAmountBs > 0) || Math.abs(payoutAmountBs - amountBs) > 0.01) {
               window.Swal.showValidationMessage('El monto de salida debe ser igual al monto a entregar.');
-              return null;
-            }
-            if (!payoutDate) {
-              window.Swal.showValidationMessage('Debes indicar la fecha del pago de salida.');
               return null;
             }
             if (isBank && !/^\d{4}$/.test(payoutReference)) {

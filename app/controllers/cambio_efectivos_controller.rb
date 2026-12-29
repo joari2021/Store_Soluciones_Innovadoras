@@ -340,6 +340,7 @@ class CambioEfectivosController < ApplicationController
     monto_entrega_bs = parse_decimal(payload[:monto_entrega_bs], default: 0).round(2)
     comision_percent = parse_decimal(payload[:comision_percent], default: 0).round(2)
     monto_cobro_bs = parse_decimal(payload[:monto_cobro_bs], default: 0).round(2)
+    payout_date = parse_payment_date(payout_payload[:payment_date])
 
     if monto_entrega_bs <= 0
       return render json: { error: "Debes indicar el monto a entregar." }, status: :unprocessable_entity
@@ -354,9 +355,13 @@ class CambioEfectivosController < ApplicationController
       return render json: { error: "El monto a cobrar no coincide con el monto + comision configurada." }, status: :unprocessable_entity
     end
 
-    bcv_rate = TasaCambio.latest_value("Dolar BCV").to_d
+    if payout_date.blank?
+      return render json: { error: "Debes indicar la fecha del pago de salida." }, status: :unprocessable_entity
+    end
+
+    bcv_rate = TasaCambio.find_by(description: "Dolar BCV", fecha_referencia: payout_date)&.valor.to_d
     if bcv_rate <= 0
-      return render json: { error: "No hay una tasa BCV valida para convertir el total del avance." }, status: :unprocessable_entity
+      return render json: { error: "No hay tasa BCV registrada para la fecha de salida seleccionada." }, status: :unprocessable_entity
     end
 
     monto_cobro_usd = (monto_cobro_bs.to_d / bcv_rate).round(2)
@@ -421,11 +426,6 @@ class CambioEfectivosController < ApplicationController
     payout_amount = parse_decimal(payout_payload[:amount], default: 0).round(2)
     if payout_amount <= 0 || (payout_amount - monto_entrega_bs).abs > 0.01
       return render json: { error: "El monto de salida debe coincidir con el monto a entregar al cliente." }, status: :unprocessable_entity
-    end
-
-    payout_date = parse_payment_date(payout_payload[:payment_date])
-    if payout_date.blank?
-      return render json: { error: "Debes indicar la fecha del pago de salida." }, status: :unprocessable_entity
     end
 
     payout_reference = payout_payload[:reference].to_s.strip
