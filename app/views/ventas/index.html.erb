@@ -4272,7 +4272,7 @@
         }
       };
 
-      const askCasheaInitialAndInstallmentsForAdvance = async ({ selectedLine, totalUsd, casheaAccount }) => {
+      const askCasheaInitialAndInstallmentsForAdvance = async ({ selectedLine, totalUsd, casheaAccount, startDateLabel }) => {
         const installmentsCount = selectedLine === 'principal'
           ? 3
           : (() => {
@@ -4280,7 +4280,18 @@
             return Number.isFinite(rawCount) && rawCount > 0 ? Math.round(rawCount) : 1;
           })();
 
-        const now = new Date();
+        const parseDateLabel = (label) => {
+          const value = String(label || '').trim();
+          const match = value.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+          if (!match) return null;
+          const day = Number(match[1]);
+          const monthIndex = Number(match[2]) - 1;
+          const year = Number(match[3]);
+          const parsed = new Date(year, monthIndex, day);
+          if (parsed.getFullYear() !== year || parsed.getMonth() !== monthIndex || parsed.getDate() !== day) return null;
+          return parsed;
+        };
+        const now = parseDateLabel(startDateLabel) || new Date();
         const formatDateLabel = (date) => `${String(date.getDate()).padStart(2, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${date.getFullYear()}`;
         const addDays = (baseDate, days) => {
           const date = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
@@ -4745,6 +4756,7 @@
           selectedLine: selectedLineData.selectedLine,
           totalUsd: Number(advanceData.monto_cobro_usd || 0),
           casheaAccount,
+          startDateLabel: advanceData.payout_date,
         });
         if (!initialConfig) return;
 

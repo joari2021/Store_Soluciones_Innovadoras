@@ -735,7 +735,10 @@ class CambioEfectivosController < ApplicationController
     raw_value = raw_value.to_s.strip
     return Date.parse(raw_value) if raw_value.match?(/^\d{4}-\d{2}-\d{2}$/)
 
-    return Date.strptime(raw_value, "%d-%m-%Y") if raw_value.match?(/^\d{2}-\d{2}-\d{4}$/)
+    if raw_value.match?(/^\d{2}[\/-]\d{2}[\/-]\d{4}$/)
+      normalized = raw_value.tr('/', '-')
+      return Date.strptime(normalized, "%d-%m-%Y")
+    end
 
     nil
   rescue ArgumentError
