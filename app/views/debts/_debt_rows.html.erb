@@ -53,9 +53,9 @@
           <% weekly_summaries[week_key][:financing_sales_total_principal_usd_bcv] += initial_ficticia %>
         <% end %>
       <% end %>
-      <% advance_operation_id = weekly_row[:cashea_advance_operation_id] %>
+      <% is_cashea_advance_debt = ActiveModel::Type::Boolean.new.cast(weekly_row[:cashea_advance_debt]) %>
       <% advance_line_mode = weekly_row[:cashea_advance_line_mode].to_s %>
-      <% if advance_operation_id.present? && %w[cotidiana principal].include?(advance_line_mode) %>
+      <% if is_cashea_advance_debt && %w[cotidiana principal].include?(advance_line_mode) %>
         <% if advance_line_mode == 'cotidiana' %>
           <% weekly_summaries[week_key][:advances_financed_total_cotidiana_usd_bcv] += weekly_row[:amount_usd_bcv].to_d %>
           <% weekly_summaries[week_key][:advances_sales_total_cotidiana_usd_bcv] += weekly_row[:amount_usd_bcv].to_d %>
