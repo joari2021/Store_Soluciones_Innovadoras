@@ -197,7 +197,7 @@
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100" data-debts-table-body="true" data-cashea-week-target="debts-<%= currency.to_s.upcase %>" data-group-rows-target="debts-<%= currency.to_s.upcase %>">
-              <%= render partial: 'debts/debt_rows', locals: { rows: rows, is_usdt: is_usdt, customer_debt_view: customer_debt_view, weekly_summary_enabled: @show_weekly_summary_enabled } %>
+              <%= render partial: 'debts/debt_rows', locals: { rows: rows, summary_rows: @show_debt_rows_visible, is_usdt: is_usdt, customer_debt_view: customer_debt_view, weekly_summary_enabled: @show_weekly_summary_enabled } %>
             </tbody>
           </table>
         </div>

@@ -1,6 +1,7 @@
 <% weekly_summaries = {} %>
+<% summary_rows = local_assigns[:summary_rows].presence || rows %>
 <% if weekly_summary_enabled %>
-  <% rows.each do |weekly_row| %>
+  <% summary_rows.each do |weekly_row| %>
     <% weekly_debt = weekly_row[:debt] %>
     <% weekly_date = weekly_debt.issued_on || weekly_debt.created_at&.to_date || Date.current %>
     <% week_start = weekly_date.beginning_of_week(:monday) %>

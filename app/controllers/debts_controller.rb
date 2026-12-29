@@ -621,6 +621,7 @@ class DebtsController < ApplicationController
           formats: [:html],
           locals: {
             rows: currency_rows,
+            summary_rows: week_rows,
             is_usdt: currency == 'USDT',
             customer_debt_view: current_user_customer_mode?,
             weekly_summary_enabled: true,
@@ -693,6 +694,7 @@ class DebtsController < ApplicationController
           formats: [:html],
           locals: {
             rows: currency_rows,
+            summary_rows: debt_rows,
             is_usdt: currency == 'USDT',
             customer_debt_view: current_user_customer_mode?,
             weekly_summary_enabled: false,
