@@ -1021,6 +1021,8 @@ class DebtsController < ApplicationController
     end.compact.uniq
 
     remove_movements = params[:delete_mode].to_s == 'with_movements'
+    force_preserve_group_payments = debts_to_delete.any? { |debt| debt.receivable? && cashea_group_for_show?(debt) }
+    remove_movements = false if force_preserve_group_payments
     movements_to_remove = remove_movements ? linked_account_movements_for_debts(debts_to_delete) : []
     reassigned_payments_count = 0
 
@@ -1059,6 +1061,9 @@ class DebtsController < ApplicationController
              end
     if reassigned_payments_count.positive?
       notice = "#{notice} #{reassigned_payments_count} pagos reasignados al resto del grupo."
+    end
+    if force_preserve_group_payments
+      notice = "#{notice} En grupos Cashea se conservan y reasignan los pagos del grupo."
     end
 
     respond_to do |format|
