@@ -1021,7 +1021,6 @@ class DebtsController < ApplicationController
     end.compact.uniq
 
     remove_movements = params[:delete_mode].to_s == 'with_movements'
-    remove_movements = true if cascade_receivable_debts.any?
     movements_to_remove = remove_movements ? linked_account_movements_for_debts(debts_to_delete) : []
     reassigned_payments_count = 0
 
@@ -2239,17 +2238,44 @@ class DebtsController < ApplicationController
   end
 
   def reassign_deleted_debt_payments!(debts_to_delete:, grouped_debts:)
-    target_debts = sort_debts(grouped_debts.reject { |debt| debts_to_delete.any? { |deleted| deleted.id == debt.id } })
+    deleted_ids = debts_to_delete.map(&:id)
+    target_debts = reassignment_target_debts_for_deleted(
+      debts_to_delete: debts_to_delete,
+      grouped_debts: grouped_debts
+    )
     return 0 if target_debts.blank?
 
-    payments = debts_to_delete.flat_map { |debt| debt.debt_payments.to_a }
-    payments = payments.uniq { |payment| payment.id }
-    payments.sort_by! { |payment| [payment.occurred_at || Date.new(1970, 1, 1), payment.created_at || Time.zone.at(0), payment.id.to_i] }
+    payments_with_context = debts_to_delete.flat_map do |debt|
+      debt.debt_payments.to_a.map do |payment|
+        {
+          payment: payment,
+          source_debt_kind: debt.debt_kind.to_s,
+          source_currency: debt.currency.to_s.upcase
+        }
+      end
+    end
+    payments_with_context = payments_with_context
+                            .uniq { |entry| entry[:payment].id }
+                            .sort_by do |entry|
+      payment = entry[:payment]
+      [payment.occurred_at || Date.new(1970, 1, 1), payment.created_at || Time.zone.at(0), payment.id.to_i]
+    end
 
     reassigned_count = 0
 
-    payments.each do |payment|
-      target_debt = target_debts.find { |debt| debt.reload.balance.to_d > 0.01.to_d } || target_debts.first
+    payments_with_context.each do |entry|
+      payment = entry[:payment]
+      source_kind = entry[:source_debt_kind]
+      source_currency = entry[:source_currency]
+
+      target_pool = target_debts.select do |debt|
+        next false if deleted_ids.include?(debt.id)
+
+        debt.debt_kind.to_s == source_kind && debt.currency.to_s.upcase == source_currency
+      end
+      target_pool = target_debts if target_pool.empty?
+
+      target_debt = target_pool.find { |debt| debt.reload.balance.to_d > 0.01.to_d } || target_pool.first
       next if target_debt.blank?
 
       payment.update!(debt: target_debt)
@@ -2257,6 +2283,18 @@ class DebtsController < ApplicationController
     end
 
     reassigned_count
+  end
+
+  def reassignment_target_debts_for_deleted(debts_to_delete:, grouped_debts:)
+    deleted_ids = debts_to_delete.map(&:id)
+    targets = grouped_debts.reject { |debt| deleted_ids.include?(debt.id) }
+
+    debts_to_delete.each do |debt|
+      sibling_group = debts_in_same_edit_group(group_root_for(debt))
+      targets.concat(sibling_group.reject { |candidate| deleted_ids.include?(candidate.id) })
+    end
+
+    sort_debts(targets.uniq(&:id))
   end
 
   def loan_account_movements_for_debt(debt)
