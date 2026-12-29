@@ -10,8 +10,13 @@ class ApplicationController < ActionController::Base
   before_action :set_active_cashier_context
   before_action :set_header_notifications
   before_action :set_header_recarga_summary
+  around_action :with_currency_converter_rate_cache
 
   private
+
+  def with_currency_converter_rate_cache
+    CurrencyConverter.with_request_rate_cache { yield }
+  end
 
   def handle_invalid_authenticity_token
     respond_to do |format|

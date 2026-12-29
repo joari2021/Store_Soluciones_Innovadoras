@@ -23,6 +23,14 @@ class CurrencyConverter
     conversion_result(amount: converted_amount, rate: rate)
   end
 
+  def self.with_request_rate_cache
+    previous_cache = Thread.current[:currency_converter_rate_cache]
+    Thread.current[:currency_converter_rate_cache] = {}
+    yield
+  ensure
+    Thread.current[:currency_converter_rate_cache] = previous_cache
+  end
+
   def self.rate_to_ves(currency, on_date: nil)
     normalized_currency = normalize_currency(currency)
     return 1.to_d if normalized_currency == 'VES'
@@ -85,19 +93,28 @@ class CurrencyConverter
   end
 
   def self.rate_value(reference, on_date: nil)
+    reference_date = normalize_reference_date(on_date)
+    cache_key = [reference.to_s, reference_date&.iso8601 || 'latest']
+    request_cache = Thread.current[:currency_converter_rate_cache]
+    if request_cache.is_a?(Hash) && request_cache.key?(cache_key)
+      return request_cache[cache_key]
+    end
+
     scope = TasaCambio.where(description: reference)
 
-    reference_date = normalize_reference_date(on_date)
-    if reference_date.present?
+    rate = if reference_date.present?
       historical = scope
                    .where('fecha_referencia <= ?', reference_date)
                    .order(fecha_referencia: :desc, created_at: :desc)
                    .first
-      return historical.valor.to_d if historical.present?
+      historical.present? ? historical.valor.to_d : 0.to_d
+    else
+      latest_value = scope.order(fecha_referencia: :desc, created_at: :desc).limit(1).pick(:valor)
+      latest_value.present? ? latest_value.to_d : 0.to_d
     end
 
-    latest_value = scope.order(fecha_referencia: :desc, created_at: :desc).limit(1).pick(:valor)
-    latest_value.present? ? latest_value.to_d : 0.to_d
+    request_cache[cache_key] = rate if request_cache.is_a?(Hash)
+    rate
   end
 
   def self.normalize_reference_date(on_date)

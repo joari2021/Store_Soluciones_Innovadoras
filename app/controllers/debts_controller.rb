@@ -439,6 +439,10 @@ class DebtsController < ApplicationController
     @debt = group_root_for(@debt)
     grouped_debts = debts_for_show(@debt)
     @grouped_debts = sort_debts(grouped_debts).uniq { |item| item.id }
+    ActiveRecord::Associations::Preloader.new(
+      records: @grouped_debts,
+      associations: :debt_payments
+    ).call
     @show_group_currencies = @grouped_debts.map { |debt| debt.currency.to_s.upcase }.uniq
     @show_group_currency = params[:group_currency].to_s.upcase.presence || @debt.currency.to_s.upcase
     @show_weekly_summary_enabled = cashea_group_for_show?(@debt)
