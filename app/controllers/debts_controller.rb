@@ -2295,23 +2295,23 @@ class DebtsController < ApplicationController
       reassigned_count += 1
     end
 
-    def explicit_group_targets_for_reassignment(source_debt:, deleted_ids:)
-      return [] if source_debt.blank?
-      return [] unless source_debt.receivable?
-      return [] unless cashea_group_for_show?(source_debt)
-
-      token = debt_group_token(source_debt).to_s.strip
-      return [] if token.blank?
-
-      debts_with_effective_group_token(
-        debt_kind: source_debt.debt_kind,
-        token: token,
-        currency: source_debt.currency,
-        cliente_id: source_debt.cliente_id
-      ).reject { |debt| deleted_ids.include?(debt.id) }
-    end
-
     reassigned_count
+  end
+
+  def explicit_group_targets_for_reassignment(source_debt:, deleted_ids:)
+    return [] if source_debt.blank?
+    return [] unless source_debt.receivable?
+    return [] unless cashea_group_for_show?(source_debt)
+
+    token = debt_group_token(source_debt).to_s.strip
+    return [] if token.blank?
+
+    debts_with_effective_group_token(
+      debt_kind: source_debt.debt_kind,
+      token: token,
+      currency: source_debt.currency,
+      cliente_id: source_debt.cliente_id
+    ).reject { |debt| deleted_ids.include?(debt.id) }
   end
 
   def reassignment_target_debts_for_deleted(debts_to_delete:, grouped_debts:)
