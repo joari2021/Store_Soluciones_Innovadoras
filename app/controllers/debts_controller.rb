@@ -2254,6 +2254,7 @@ class DebtsController < ApplicationController
       debt.debt_payments.to_a.map do |payment|
         {
           payment: payment,
+          source_debt: debt,
           source_debt_kind: debt.debt_kind.to_s,
           source_currency: debt.currency.to_s.upcase
         }
@@ -2270,6 +2271,7 @@ class DebtsController < ApplicationController
 
     payments_with_context.each do |entry|
       payment = entry[:payment]
+      source_debt = entry[:source_debt]
       source_kind = entry[:source_debt_kind]
       source_currency = entry[:source_currency]
 
@@ -2278,6 +2280,12 @@ class DebtsController < ApplicationController
 
         debt.debt_kind.to_s == source_kind && debt.currency.to_s.upcase == source_currency
       end
+      if source_debt.present?
+        target_pool = (target_pool + explicit_group_targets_for_reassignment(
+          source_debt: source_debt,
+          deleted_ids: deleted_ids
+        )).uniq(&:id)
+      end
       target_pool = target_debts if target_pool.empty?
 
       target_debt = target_pool.find { |debt| debt.reload.balance.to_d > 0.01.to_d } || target_pool.first
@@ -2285,6 +2293,22 @@ class DebtsController < ApplicationController
 
       payment.update!(debt: target_debt)
       reassigned_count += 1
+    end
+
+    def explicit_group_targets_for_reassignment(source_debt:, deleted_ids:)
+      return [] if source_debt.blank?
+      return [] unless source_debt.receivable?
+      return [] unless cashea_group_for_show?(source_debt)
+
+      token = debt_group_token(source_debt).to_s.strip
+      return [] if token.blank?
+
+      debts_with_effective_group_token(
+        debt_kind: source_debt.debt_kind,
+        token: token,
+        currency: source_debt.currency,
+        cliente_id: source_debt.cliente_id
+      ).reject { |debt| deleted_ids.include?(debt.id) }
     end
 
     reassigned_count
