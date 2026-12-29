@@ -2857,8 +2857,10 @@ class DebtsController < ApplicationController
       financing_line_mode = cashea_user_financing_line_for_debt(debt) if financing_line_mode.blank?
       cashea_advance_operation_id = cashea_advance_operation_id_for_debt(debt)
       cashea_advance = cashea_advance_by_id[cashea_advance_operation_id]
-      cashea_advance_line_mode = cashea_advance_line_for_record(cashea_advance)
-      cashea_advance_total_usd = cashea_advance_total_usd_for_record(cashea_advance)
+      cashea_advance_line_mode = cashea_advance_line_for_debt(debt)
+      if cashea_advance_line_mode.blank?
+        cashea_advance_line_mode = cashea_advance_line_for_record(cashea_advance)
+      end
       allocation = if group_is_usdt
                      effective_native_allocations.fetch(debt.id)
                    else
@@ -2889,7 +2891,6 @@ class DebtsController < ApplicationController
         cashea_user_financing_initial_ficticia_usd: financing_record&.initial_ficticia_usd.to_d,
         cashea_advance_operation_id: cashea_advance_operation_id,
         cashea_advance_line_mode: cashea_advance_line_mode,
-        cashea_advance_total_usd: cashea_advance_total_usd.to_d,
         status: row_status,
         loan_enabled: loan_movement.present?,
         loan_account_id: loan_movement&.account_id,
@@ -2988,18 +2989,24 @@ class DebtsController < ApplicationController
     cashea_details = details['cashea'] || details[:cashea]
     return nil unless cashea_details.is_a?(Hash)
 
-    line = (cashea_details['line'] || cashea_details[:line]).to_s.strip.downcase
+    line = (
+      cashea_details['line'] ||
+      cashea_details[:line] ||
+      cashea_details['selected_line'] ||
+      cashea_details[:selected_line]
+    ).to_s.strip.downcase
     %w[cotidiana principal].include?(line) ? line : nil
   end
 
-  def cashea_advance_total_usd_for_record(cambio_efectivo)
-    details = cambio_efectivo&.payment_details
-    return 0.to_d unless details.is_a?(Hash)
+  def cashea_advance_line_for_debt(debt)
+    description = debt.description.to_s.downcase
+    return 'principal' if description.include?('linea principal')
+    return 'cotidiana' if description.include?('linea cotidiana')
 
-    cashea_details = details['cashea'] || details[:cashea]
-    return 0.to_d unless cashea_details.is_a?(Hash)
+    marker = debt.description.to_s[/\[LINEA:([^\]]+)\]/i, 1].to_s.strip.downcase
+    return marker if %w[cotidiana principal].include?(marker)
 
-    (cashea_details['total_usd'] || cashea_details[:total_usd]).to_d.round(2)
+    nil
   end
 
   def group_overpayment_totals(payments, total_usd_amount:)

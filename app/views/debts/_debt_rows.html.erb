@@ -24,8 +24,7 @@
          advances_financed_total_cotidiana_usd_bcv: 0.to_d,
          advances_financed_total_principal_usd_bcv: 0.to_d,
          sale_ids: {},
-         financing_ids: {},
-         advance_ids: {}
+         financing_ids: {}
        } %>
     <% weekly_summaries[week_key][:debt_total_usd_bcv] += weekly_row[:amount_usd_bcv].to_d %>
     <% source_sale_id = weekly_row[:source_sale_id] %>
@@ -59,17 +58,10 @@
       <% if advance_operation_id.present? && %w[cotidiana principal].include?(advance_line_mode) %>
         <% if advance_line_mode == 'cotidiana' %>
           <% weekly_summaries[week_key][:advances_financed_total_cotidiana_usd_bcv] += weekly_row[:amount_usd_bcv].to_d %>
+          <% weekly_summaries[week_key][:advances_sales_total_cotidiana_usd_bcv] += weekly_row[:amount_usd_bcv].to_d %>
         <% elsif advance_line_mode == 'principal' %>
           <% weekly_summaries[week_key][:advances_financed_total_principal_usd_bcv] += weekly_row[:amount_usd_bcv].to_d %>
-        <% end %>
-        <% unless weekly_summaries[week_key][:advance_ids].key?(advance_operation_id) %>
-          <% weekly_summaries[week_key][:advance_ids][advance_operation_id] = true %>
-          <% advance_total_usd = weekly_row[:cashea_advance_total_usd].to_d %>
-          <% if advance_line_mode == 'cotidiana' %>
-            <% weekly_summaries[week_key][:advances_sales_total_cotidiana_usd_bcv] += advance_total_usd %>
-          <% elsif advance_line_mode == 'principal' %>
-            <% weekly_summaries[week_key][:advances_sales_total_principal_usd_bcv] += advance_total_usd %>
-          <% end %>
+          <% weekly_summaries[week_key][:advances_sales_total_principal_usd_bcv] += weekly_row[:amount_usd_bcv].to_d %>
         <% end %>
       <% end %>
     <% end %>

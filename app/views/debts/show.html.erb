@@ -1686,9 +1686,9 @@
                   const rowHtml = ({ label, ventas, financiamiento, avances, rowClass = "", cellClass = "" }) => `
                     <tr class="${rowClass}">
                       <td class="py-2 pr-4 font-semibold">${label}</td>
-                      <td class="py-2 pr-5 text-right ${cellClass}">${formatUsd(financiamiento)}</td>
+                      <td class="py-2 pr-5 text-right ${cellClass}">${formatUsd(avances)}</td>
+                      <td class="py-2 pl-5 text-right border-l-2 border-cyan-200 ${cellClass}">${formatUsd(financiamiento)}</td>
                       <td class="py-2 pl-5 text-right border-l-2 border-cyan-200 ${cellClass}">${formatUsd(ventas)}</td>
-                      <td class="py-2 pl-5 text-right border-l-2 border-cyan-200 ${cellClass}">${formatUsd(avances)}</td>
                     </tr>
                   `;
 
@@ -1701,9 +1701,9 @@
                             <thead>
                               <tr class="text-xs uppercase tracking-wider text-slate-500">
                                 <th class="py-2 pr-4 text-left">Concepto</th>
-                                <th class="py-2 pr-5 text-right">Financiamiento</th>
+                                <th class="py-2 pr-5 text-right">Avances</th>
+                                <th class="py-2 pl-5 text-right border-l-2 border-cyan-200">Financiamiento</th>
                                 <th class="py-2 pl-5 text-right border-l-2 border-cyan-200">Ventas</th>
-                                <th class="py-2 pl-5 text-right border-l-2 border-cyan-200">Avances</th>
                               </tr>
                             </thead>
                             <tbody>

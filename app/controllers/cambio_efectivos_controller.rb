@@ -587,6 +587,7 @@ class CambioEfectivosController < ApplicationController
         cambio_efectivo: cambio_efectivo,
         installments: installments,
         issued_on: payout_date,
+        selected_line: selected_line,
       )
     end
 
@@ -792,12 +793,13 @@ class CambioEfectivosController < ApplicationController
     [rounded_commission, minimum].max.round(2)
   end
 
-  def create_cashea_advance_installment_debts!(cambio_efectivo:, installments:, issued_on:)
+  def create_cashea_advance_installment_debts!(cambio_efectivo:, installments:, issued_on:, selected_line:)
     rows = Array(installments)
     return if rows.empty?
 
     cashea_cliente = cashea_receivable_cliente!
     group_token = cashea_receivable_group_token_for_advances(cashea_cliente)
+    normalized_line = selected_line.to_s.strip.downcase
 
     rows.each_with_index do |installment, index|
       amount = installment[:amount_usd].to_d.round(2)
@@ -805,7 +807,7 @@ class CambioEfectivosController < ApplicationController
 
       debt_attrs = {
         name: "Cuota Cashea Avance ##{cambio_efectivo.id} - #{index + 1}",
-        description: "Cuota Cashea avance ##{cambio_efectivo.id} - #{index + 1} [CASHEA] [CASHEA_ADVANCE] [CAMBIO_EFECTIVO:#{cambio_efectivo.id}]",
+        description: "Cuota Cashea avance ##{cambio_efectivo.id} - #{index + 1} (Linea #{normalized_line}) [CASHEA] [CASHEA_ADVANCE] [LINEA:#{normalized_line}] [CAMBIO_EFECTIVO:#{cambio_efectivo.id}]",
         debt_kind: "receivable",
         amount: amount,
         currency: "USD",
